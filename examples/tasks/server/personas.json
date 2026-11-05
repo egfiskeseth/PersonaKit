@@ -1,0 +1,36 @@
+{
+  "personas": [
+    {
+      "id": "fresh",
+      "name": "Fresh",
+      "template": "empty",
+      "group": "Start",
+      "avatar": "🌱",
+      "description": "No tasks yet. The first-run screen."
+    },
+    {
+      "id": "busy",
+      "name": "Kari Nordmann",
+      "template": "worker",
+      "group": "Everyday",
+      "description": "40 open tasks, 12 of them overdue.",
+      "params": {
+        "open": 40,
+        "overdue": 12,
+        "done": 30
+      }
+    },
+    {
+      "id": "tidy",
+      "name": "Ola",
+      "template": "worker",
+      "group": "Everyday",
+      "description": "Three tasks open, nothing overdue, a long history.",
+      "params": {
+        "open": 3,
+        "overdue": 0,
+        "done": 120
+      }
+    }
+  ]
+}

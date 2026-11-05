@@ -1,0 +1,12 @@
+{
+  "name": "@persona-kit/cli",
+  "version": "0.1.0",
+  "description": "Drive persona-kit from a terminal: sign in as a persona, list and run dev commands.",
+  "type": "module",
+  "bin": { "persona-kit": "./dist/cli.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup src/cli.ts --format esm --clean",
+    "typecheck": "tsc -p ."
+  }
+}

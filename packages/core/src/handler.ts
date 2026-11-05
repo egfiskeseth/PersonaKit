@@ -1,0 +1,350 @@
+import type {
+  AnyTemplate,
+  Command,
+  CommandContext,
+  CommandSummary,
+  Persona,
+  PersonaKitConfig,
+  PersonaSummary,
+} from "./types";
+import { isSafePath, resolveParams, validatePersona } from "./validate";
+
+export const DEFAULT_BASE_PATH = "/api/persona-kit";
+const PERSONA_COOKIE = "pk_persona";
+
+export interface PersonaKit {
+  basePath: string;
+  /** Answers a persona-kit route, or returns null so the app handles the request. */
+  handle(request: Request): Promise<Response | null>;
+  /** Like `handle`, but answers 404 for anything outside the base path. */
+  fetch(request: Request): Promise<Response>;
+}
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function json(body: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  return new Response(JSON.stringify(body), { ...init, headers });
+}
+
+export function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "[::1]" ||
+    host === "::1" ||
+    /^127(\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+function defaultEnabled(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env?.NODE_ENV !== "production";
+}
+
+function parseCookies(header: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of (header ?? "").split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    out[part.slice(0, index).trim()] = part.slice(index + 1).trim();
+  }
+  return out;
+}
+
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+/** Serve sign-in, personas and commands for one app. Mount `handle` in front of the app's own routes. */
+export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
+  const basePath = (config.basePath ?? DEFAULT_BASE_PATH).replace(/\/+$/, "");
+  const { auth, store, templates } = config;
+
+  function templateOf(persona: Persona): AnyTemplate {
+    const template = templates[persona.template];
+    if (!template) throw new HttpError(500, `Persona ${persona.id} uses template ${persona.template}, which the config does not define.`);
+    return template;
+  }
+
+  function summarize(persona: Persona): PersonaSummary {
+    const template = templates[persona.template];
+    return {
+      ...persona,
+      params: resolveParams(template?.params, persona.params),
+      templateTitle: template?.title ?? `Missing template: ${persona.template}`,
+    };
+  }
+
+  async function seed(persona: Persona, userId: string, request: Request) {
+    const template = templateOf(persona);
+    // The template typed its own params; resolveParams fills every key it declares.
+    const params = resolveParams(template.params, persona.params) as never;
+    await template.seed({ userId, persona, params, request });
+  }
+
+  async function reseed(persona: Persona, userId: string, request: Request) {
+    templateOf(persona);
+    await auth.resetUser(userId, request);
+    await seed(persona, userId, request);
+  }
+
+  const builtIns: Record<string, Command> = {
+    reseed: {
+      title: "Reseed this account",
+      group: "Account",
+      keywords: "reset restore start over persona data",
+      confirm: true,
+      blocked: ({ persona }) =>
+        persona ? null : "This account did not sign in as a persona, so there is nothing to reseed it to.",
+      run: async ({ userId, persona, request }) => {
+        if (!persona) throw new HttpError(409, "This account has no persona.");
+        await reseed(persona, userId, request);
+        return `${persona.name} is back to their starting data.`;
+      },
+    },
+    empty: {
+      title: "Empty this account",
+      group: "Account",
+      keywords: "clear delete wipe remove everything",
+      confirm: true,
+      run: async ({ userId, request }) => {
+        await auth.resetUser(userId, request);
+        return "Removed everything from this account.";
+      },
+    },
+  };
+  const commands: Record<string, Command> = { ...builtIns, ...config.commands };
+
+  function isEnabled(request: Request, url: URL): boolean {
+    const enabled = config.enabled ?? defaultEnabled();
+    if (!(typeof enabled === "function" ? enabled(request) : enabled)) return false;
+    return isLoopbackHost(url.hostname) || (config.allowedHosts ?? []).includes(url.hostname);
+  }
+
+  /** Writes must be JSON from this machine, so a page on another site cannot post a form here. */
+  function assertWritable(request: Request) {
+    if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
+      throw new HttpError(415, "Send JSON with Content-Type: application/json.");
+    }
+    const origin = request.headers.get("origin");
+    if (origin && origin !== "null") {
+      let host: string;
+      try {
+        host = new URL(origin).hostname;
+      } catch {
+        throw new HttpError(403, "Unreadable Origin header.");
+      }
+      if (!isLoopbackHost(host) && !(config.allowedHosts ?? []).includes(host)) {
+        throw new HttpError(403, "persona-kit only accepts writes from this machine.");
+      }
+    }
+  }
+
+  async function readBody(request: Request): Promise<Record<string, unknown>> {
+    const text = await request.text();
+    if (!text) return {};
+    try {
+      const body = JSON.parse(text) as unknown;
+      if (typeof body === "object" && body !== null && !Array.isArray(body)) return body as Record<string, unknown>;
+    } catch {
+      // Falls through to the error below.
+    }
+    throw new HttpError(400, "The body must be a JSON object.");
+  }
+
+  async function current(request: Request): Promise<{ userId: string | null; persona: Persona | null }> {
+    const cookie = parseCookies(request.headers.get("cookie"))[PERSONA_COOKIE];
+    let cookiePersona: string | null = null;
+    let cookieUser: string | null = null;
+    if (cookie) {
+      const index = cookie.indexOf(":");
+      if (index > 0) {
+        cookiePersona = safeDecode(cookie.slice(0, index));
+        cookieUser = safeDecode(cookie.slice(index + 1));
+      }
+    }
+    const userId = auth.currentUser ? await auth.currentUser(request) : cookieUser;
+    if (!userId || userId !== cookieUser) return { userId: userId ?? null, persona: null };
+    const persona = (await store.load()).find((p) => p.id === cookiePersona) ?? null;
+    return { userId, persona };
+  }
+
+  async function signIn(request: Request, url: URL): Promise<Response> {
+    const id = url.searchParams.get("as");
+    if (!id) throw new HttpError(400, "Name a persona: ?as=<id>.");
+    const persona = (await store.load()).find((p) => p.id === id);
+    if (!persona) throw new HttpError(404, `No persona called ${id}.`);
+    templateOf(persona);
+
+    const account = await auth.ensureUser(persona, request);
+    // A link from another site (a chat, a pull request) may sign in, but never throws data away.
+    const crossSite = request.headers.get("sec-fetch-site") === "cross-site";
+    const reset = url.searchParams.get("reset") === "1" && !crossSite;
+    const shouldSeed = url.searchParams.get("seed") !== "0";
+    if (reset && !account.created) await auth.resetUser(account.userId, request);
+    if ((account.created || reset) && shouldSeed) await seed(persona, account.userId, request);
+
+    const headers = new Headers(await auth.signIn(account.userId, request));
+    headers.append(
+      "Set-Cookie",
+      `${PERSONA_COOKIE}=${encodeURIComponent(persona.id)}:${encodeURIComponent(account.userId)}; Path=/; SameSite=Lax`,
+    );
+    const returnTo = url.searchParams.get("returnTo");
+    const landing = isSafePath(returnTo) ? returnTo : (persona.landing ?? config.defaultLanding ?? "/");
+    headers.set("Location", landing);
+    headers.set("Cache-Control", "no-store");
+    return new Response(null, { status: 303, headers });
+  }
+
+  async function listCommands(request: Request): Promise<CommandSummary[]> {
+    const { userId, persona } = await current(request);
+    return Promise.all(
+      Object.entries(commands).map(async ([id, command]) => ({
+        id,
+        title: command.title,
+        group: command.group ?? "Simulate",
+        keywords: command.keywords,
+        count: command.count,
+        confirm: command.confirm ?? false,
+        blocked: userId
+          ? ((await command.blocked?.({ userId, persona, request })) ?? null)
+          : "Sign in as a persona first.",
+      })),
+    );
+  }
+
+  async function runCommand(request: Request, id: string): Promise<Response> {
+    assertWritable(request);
+    const command = Object.hasOwn(commands, id) ? commands[id] : undefined;
+    if (!command) throw new HttpError(404, `No command called ${id}.`);
+    const { userId, persona } = await current(request);
+    if (!userId) throw new HttpError(401, "Sign in as a persona first.");
+    const ctx: CommandContext = { userId, persona, request };
+    const blocked = (await command.blocked?.(ctx)) ?? null;
+    if (blocked) throw new HttpError(409, blocked);
+
+    const body = await readBody(request);
+    let count = command.count?.default ?? 1;
+    if (body.count !== undefined) {
+      const n = Number(body.count);
+      if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "count must be a whole number, 1 or more.");
+      count = n;
+    }
+    if (command.count) count = Math.min(count, command.count.max);
+
+    const message = await command.run({ ...ctx, count });
+    return json({ message: message || `Done: ${command.title.replace("{count}", String(count))}.`, count });
+  }
+
+  async function savePersona(request: Request, id: string): Promise<Response> {
+    assertWritable(request);
+    if (store.readonly) throw new HttpError(405, "This project's personas are read-only.");
+    const body = await readBody(request);
+    const result = validatePersona(body.persona, templates);
+    if (!result.ok) throw new HttpError(400, result.error);
+    const persona = result.value;
+    if (persona.id !== id) throw new HttpError(400, "The persona's id must match the URL.");
+
+    const personas = await store.load();
+    const renameFrom = typeof body.renameFrom === "string" && body.renameFrom !== id ? body.renameFrom : null;
+    const existing = personas.findIndex((p) => p.id === id);
+    if (body.create === true || renameFrom) {
+      if (existing >= 0) throw new HttpError(409, `There is already a persona called ${id}.`);
+    }
+    if (renameFrom) {
+      const from = personas.findIndex((p) => p.id === renameFrom);
+      if (from < 0) throw new HttpError(404, `No persona called ${renameFrom}.`);
+      personas[from] = persona;
+    } else if (existing >= 0) {
+      personas[existing] = persona;
+    } else {
+      personas.push(persona);
+    }
+    await store.save(personas);
+    return json({ persona: summarize(persona) });
+  }
+
+  async function deletePersona(request: Request, id: string): Promise<Response> {
+    assertWritable(request);
+    if (store.readonly) throw new HttpError(405, "This project's personas are read-only.");
+    const personas = await store.load();
+    const remaining = personas.filter((p) => p.id !== id);
+    if (remaining.length === personas.length) throw new HttpError(404, `No persona called ${id}.`);
+    await store.save(remaining);
+    return json({ deleted: id });
+  }
+
+  async function route(request: Request, url: URL, path: string): Promise<Response> {
+    const method = request.method.toUpperCase();
+    const segments = path.split("/").filter(Boolean).map((s) => safeDecode(s) ?? "");
+
+    if (segments[0] === "sign-in" && segments.length === 1 && method === "GET") return signIn(request, url);
+
+    if (segments[0] === "personas") {
+      if (segments.length === 1 && method === "GET") {
+        return json({
+          personas: (await store.load()).map(summarize),
+          templates: Object.entries(templates).map(([templateId, t]) => ({
+            id: templateId,
+            title: t.title,
+            description: t.description,
+            params: t.params ?? {},
+          })),
+          readonly: store.readonly ?? false,
+        });
+      }
+      const id = segments[1];
+      if (segments.length === 2 && id) {
+        if (method === "PUT") return savePersona(request, id);
+        if (method === "DELETE") return deletePersona(request, id);
+      }
+    }
+
+    if (segments[0] === "state" && segments.length === 1 && method === "GET") {
+      const { userId, persona } = await current(request);
+      return json({ userId, persona: persona ? summarize(persona) : null });
+    }
+
+    if (segments[0] === "commands") {
+      if (segments.length === 1 && method === "GET") return json({ commands: await listCommands(request) });
+      const id = segments[1];
+      if (segments.length === 2 && id && method === "POST") return runCommand(request, id);
+    }
+
+    throw new HttpError(404, `No persona-kit route for ${method} ${path}.`);
+  }
+
+  async function handle(request: Request): Promise<Response | null> {
+    const url = new URL(request.url);
+    if (url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) return null;
+    if (!isEnabled(request, url)) return new Response("Not found", { status: 404 });
+    try {
+      return await route(request, url, url.pathname.slice(basePath.length) || "/");
+    } catch (error) {
+      if (error instanceof HttpError) return json({ error: error.message }, { status: error.status });
+      console.error("[persona-kit]", error);
+      return json({ error: error instanceof Error ? error.message : "Something went wrong." }, { status: 500 });
+    }
+  }
+
+  return {
+    basePath,
+    handle,
+    fetch: async (request) => (await handle(request)) ?? new Response("Not found", { status: 404 }),
+  };
+}
