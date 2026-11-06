@@ -21,7 +21,7 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.5)(tsx@4.23.15)
 
-  examples/tasks:
+  examples/shop:
     dependencies:
       express:
         specifier: ^5.1.0

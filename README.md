@@ -199,7 +199,18 @@ pnpm typecheck
 pnpm dev           # builds the packages, runs the example on Vite + Express
 ```
 
-`examples/tasks` is a task list with in-memory data, a persona config and three personas. It's the quickest way to see everything working. Vite picks the next free port when 5173 is taken; pass `--url` to the CLI if so.
+`examples/shop` is Kraftlauget Shop, a small merch store for demonstrating persona switching. It has six personas: Elise (developer), Geir Magne (administrator), Amanda (staff, 30 % off), Svein Fiskeseth (family, 15 % off), and two anonymous guests, Knut and Miles Magne. They share one `shopper` template with `role`, `experience` and `customer` params; permissions and discounts follow from the role (`examples/shop/src/persona.ts`). Products, orders and carts are mock data in the browser; the server only runs persona-kit. Vite picks the next free port when 5173 is taken; pass `--url` to the CLI if so.
+
+The shop can also switch persona without a reload, for a browser extension or the console. See the comment at the top of `examples/shop/src/persona.ts`:
+
+```js
+window.postMessage({ type: "persona-kit:set", persona: "amanda" }, "*");  // a persona from personas.json
+window.postMessage({ type: "persona-kit:set", persona: { name: "Kim", role: "family", discountPercentage: 20 } }, "*"); // ad hoc
+```
+
+Twelve more personas, under Accessibility, simulate accessibility needs: no colours, colour blindness, blurred vision, 200 % text, WCAG text spacing, keyboard only, small click targets and a simulated screen reader. Zoom and reduced motion are emulated in the page until the extension applies them for real; high contrast needs the extension. A scrolling news ticker under the header (with a pause button) shows reduced motion at work. Any need can be layered on any persona with `{ type: "persona-kit:accessibility", accessibility: { vision: "grayscale" } }`. See [docs/extension-accessibility.md](docs/extension-accessibility.md).
+
+The shop announces each change as a `persona-kit:active` message (with `isAuthenticated`, `discountPercentage` and `permissions`) and as `data-persona` / `data-role` / `data-experience` / `data-discount` on `<html>`.
 
 Not covered yet:
 

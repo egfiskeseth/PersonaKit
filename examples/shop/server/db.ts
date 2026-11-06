@@ -1,27 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-/** The example's whole "database": in memory, gone on restart. A real app has its own. */
-export interface Task {
-  id: number;
-  title: string;
-  due: string;
-  done: boolean;
-}
-
+/**
+ * The example's only server state: who exists and who is signed in, in memory.
+ * The shop's products, orders and carts are mock data in the browser (src/data.ts).
+ */
 export interface User {
   id: string;
   name: string;
   email: string;
-  tasks: Task[];
 }
 
 export const users = new Map<string, User>();
 const sessions = new Map<string, string>();
-let nextTaskId = 1;
-
-export function newTask(title: string, due: Date, done = false): Task {
-  return { id: nextTaskId++, title, due: due.toISOString().slice(0, 10), done };
-}
 
 export function createSession(userId: string): string {
   const sid = randomUUID();

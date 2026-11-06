@@ -10,7 +10,7 @@
     "build": "pnpm --filter \"./packages/**\" build",
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck",
-    "dev": "pnpm build && pnpm --filter tasks-example dev"
+    "dev": "pnpm build && pnpm --filter shop-example dev"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

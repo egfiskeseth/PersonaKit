@@ -1,0 +1,217 @@
+{
+  "personas": [
+    {
+      "id": "elise",
+      "name": "Elise",
+      "template": "shopper",
+      "description": "Developer. Everything, including developer tools, settings, users and test data.",
+      "group": "Kraftlauget",
+      "avatar": "👩🏻‍💻",
+      "params": {
+        "role": "developer",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "geir-magne",
+      "name": "Geir Magne",
+      "template": "shopper",
+      "description": "Company leader, administrator. Products, stock, prices, discounts and all orders; no developer tools.",
+      "group": "Kraftlauget",
+      "avatar": "🤴🏽",
+      "params": {
+        "role": "admin",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "amanda",
+      "name": "Amanda",
+      "template": "shopper",
+      "description": "Employee with an account and order history. 30 % staff discount.",
+      "group": "Customers",
+      "avatar": "👧🏽",
+      "params": {
+        "role": "staff",
+        "experience": "experienced",
+        "customer": "amanda"
+      }
+    },
+    {
+      "id": "svein",
+      "name": "Svein Fiskeseth",
+      "template": "shopper",
+      "description": "Elises dad, with an account and order history. 15 % family discount.",
+      "group": "Customers",
+      "avatar": "👴🏼",
+      "params": {
+        "role": "family",
+        "customer": "svein"
+      }
+    },
+    {
+      "id": "knut",
+      "name": "Knowit Knut",
+      "template": "shopper",
+      "description": "Anonymous first-time visitor. Regular prices, no account; sees onboarding.",
+      "group": "Guests",
+      "avatar": "👹"
+    },
+    {
+      "id": "magnus",
+      "name": "Miles Magnus",
+      "template": "shopper",
+      "description": "Another anonymous visitor, same access as Knut, with his own cart. Skips onboarding.",
+      "group": "Guests",
+      "avatar": "😼",
+      "params": {
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "mona",
+      "name": "Mona",
+      "template": "shopper",
+      "description": "Sees no colours (achromatopsia). Finds anything that relies on colour alone.",
+      "group": "Accessibility",
+      "avatar": "🎨",
+      "params": {
+        "experience": "experienced",
+        "vision": "grayscale"
+      }
+    },
+    {
+      "id": "ravn",
+      "name": "Ravn",
+      "template": "shopper",
+      "description": "Red-green colour blind (deuteranopia), the most common type.",
+      "group": "Accessibility",
+      "avatar": "🎨",
+      "params": {
+        "experience": "experienced",
+        "vision": "deuteranopia"
+      }
+    },
+    {
+      "id": "pia",
+      "name": "Pia",
+      "template": "shopper",
+      "description": "Red blind (protanopia). Reds look dark and muddy.",
+      "group": "Accessibility",
+      "avatar": "🎨",
+      "params": {
+        "experience": "experienced",
+        "vision": "protanopia"
+      }
+    },
+    {
+      "id": "grete",
+      "name": "Grete",
+      "template": "shopper",
+      "description": "Cataract: blurred vision and low contrast.",
+      "group": "Accessibility",
+      "avatar": "🌫️",
+      "params": {
+        "experience": "experienced",
+        "vision": "blurred"
+      }
+    },
+    {
+      "id": "synnove",
+      "name": "Synnøve",
+      "template": "shopper",
+      "description": "Low vision: browser text size at 200 %. Text set in px will not grow.",
+      "group": "Accessibility",
+      "avatar": "🔎",
+      "params": {
+        "experience": "experienced",
+        "textSize": "200"
+      }
+    },
+    {
+      "id": "leif",
+      "name": "Leif",
+      "template": "shopper",
+      "description": "Low vision: 400 % browser zoom (WCAG reflow). Needs the extension for real zoom.",
+      "group": "Accessibility",
+      "avatar": "🔎",
+      "params": {
+        "experience": "experienced",
+        "zoom": "400"
+      }
+    },
+    {
+      "id": "sigurd",
+      "name": "Sigurd",
+      "template": "shopper",
+      "description": "Blind, uses a screen reader and the keyboard. Simulated reader with speech and a log.",
+      "group": "Accessibility",
+      "avatar": "🧑🏻‍🦯",
+      "params": {
+        "experience": "experienced",
+        "keyboardOnly": true,
+        "screenReader": true
+      }
+    },
+    {
+      "id": "kari",
+      "name": "Kari",
+      "template": "shopper",
+      "description": "Motor impairment: keyboard only, the mouse is switched off.",
+      "group": "Accessibility",
+      "avatar": "⌨",
+      "params": {
+        "experience": "experienced",
+        "keyboardOnly": true
+      }
+    },
+    {
+      "id": "tor",
+      "name": "Tor",
+      "template": "shopper",
+      "description": "Hand tremor: outlines click targets smaller than 24 × 24 px.",
+      "group": "Accessibility",
+      "avatar": "🤏🏼",
+      "params": {
+        "experience": "experienced",
+        "targetSize": true
+      }
+    },
+    {
+      "id": "dina",
+      "name": "Dina",
+      "template": "shopper",
+      "description": "Dyslexia: WCAG text spacing (line, letter, word and paragraph spacing).",
+      "group": "Accessibility",
+      "avatar": "📖",
+      "params": {
+        "experience": "experienced",
+        "textSpacing": true
+      }
+    },
+    {
+      "id": "mira",
+      "name": "Mira",
+      "template": "shopper",
+      "description": "Vestibular disorder: prefers reduced motion. Needs the extension.",
+      "group": "Accessibility",
+      "avatar": "🏎️",
+      "params": {
+        "experience": "experienced",
+        "reducedMotion": true
+      }
+    },
+    {
+      "id": "henrik",
+      "name": "Henrik",
+      "template": "shopper",
+      "description": "Windows high contrast (forced colours). Needs the extension.",
+      "group": "Accessibility",
+      "avatar": "🐼",
+      "params": {
+        "experience": "experienced",
+        "forcedColors": true
+      }
+    }
+  ]
+}
