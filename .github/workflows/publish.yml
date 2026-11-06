@@ -1,8 +1,7 @@
-# Publishes persona-devtools to npm when a version tag is pushed:
+# Publishes @egfiskeseth/persona-devtools to GitHub Packages when a version tag is pushed:
 #   1. bump "version" in packages/persona-devtools/package.json and commit
 #   2. git tag v0.2.0 && git push --tags
-#
-# Needs an npm access token that can publish persona-devtools, in the repository secret NPM_TOKEN.
+# The package is private like the repository: only people with access to the repo can install it.
 name: Publish
 
 on:
@@ -11,9 +10,7 @@ on:
 
 permissions:
   contents: read
-  # With a public repository, add `id-token: write` here and "provenance": true to the
-  # package's publishConfig: npm then shows which commit built each version. npm can't
-  # attach provenance from a private repository.
+  packages: write
 
 jobs:
   publish:
@@ -25,7 +22,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+          registry-url: https://npm.pkg.github.com
+          scope: "@egfiskeseth"
       - run: pnpm install --frozen-lockfile
       - name: The tag matches the package version
         run: |
@@ -41,4 +39,4 @@ jobs:
       - run: npm publish
         working-directory: packages/persona-devtools
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

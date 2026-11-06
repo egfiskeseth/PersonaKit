@@ -3,7 +3,7 @@
 Switch between test personas inside your own app while you develop. A widget in the corner of every screen lets you become an admin, a new user, a guest or a screen-reader user in one keystroke, without logging out and usually without a reload.
 
 ```bash
-npm install -D persona-devtools
+npm install -D @egfiskeseth/persona-devtools
 npx persona-devtools init
 # then ask Claude Code: "set up persona devtools"
 ```
@@ -27,12 +27,29 @@ It works in development only: production builds get an empty widget, and the ser
 
 | Entry | Contents |
 |---|---|
-| `persona-devtools` | `defineConfig`, `defineTemplate`, `createPersonaDevtools` (a `Request → Response` handler for any server), types |
+| `@egfiskeseth/persona-devtools` | `defineConfig`, `defineTemplate`, `createPersonaDevtools` (a `Request → Response` handler for any server), types |
 | `…/vite` | `personaDevtools()`, a Vite plugin |
 | `…/node` | `nodeMiddleware` for Express and Connect, and `fileStore` |
 | `…/react` | `<PersonaDevtools />`, `usePersona()`, `switchPersona()`, `setAccessibility()` |
 | `…/a11y` | The accessibility layer on its own |
 | `persona-devtools` (bin) | `init`, `check`, and `open`, `run`, `state` for scripts |
+
+## Install
+
+The package is shared privately through GitHub Packages. You can install it once you have read access to the GitHub repository `egfiskeseth/PersonaKit`; ask Elise for an invite.
+
+1. **Create a GitHub token:** a classic personal access token with the `read:packages` scope (GitHub → Settings → Developer settings → Personal access tokens).
+2. **Make it available as `GITHUB_TOKEN`** in your shell, for example in `~/.zshrc`. Never commit it.
+3. **Add an `.npmrc` to the project**, next to `package.json`:
+
+   ```ini
+   @egfiskeseth:registry=https://npm.pkg.github.com
+   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
+   ```
+
+4. **Install:** `npm install -D @egfiskeseth/persona-devtools`.
+
+In GitHub Actions, give the workflow `permissions: packages: read` and pass a token that can read the package.
 
 ## Set up
 
@@ -45,13 +62,13 @@ It never overwrites a file without `--force`. Ask Claude Code (or another assist
 
 ```ts
 // vite.config.ts
-import { personaDevtools } from "persona-devtools/vite";
+import { personaDevtools } from "@egfiskeseth/persona-devtools/vite";
 export default defineConfig({ plugins: [react(), personaDevtools()] });
 ```
 
 ```tsx
 // the app's root component
-import { PersonaDevtools } from "persona-devtools/react";
+import { PersonaDevtools } from "@egfiskeseth/persona-devtools/react";
 <PersonaDevtools onSwitch={() => queryClient.invalidateQueries()} />
 ```
 
@@ -62,8 +79,8 @@ import { PersonaDevtools } from "persona-devtools/react";
 
 ```ts
 // persona-devtools.config.ts
-import { defineConfig, defineTemplate } from "persona-devtools";
-import { fileStore } from "persona-devtools/node";
+import { defineConfig, defineTemplate } from "@egfiskeseth/persona-devtools";
+import { fileStore } from "@egfiskeseth/persona-devtools/node";
 
 export default defineConfig({
   store: fileStore(new URL("./personas.json", import.meta.url)),
@@ -169,7 +186,7 @@ pnpm dev           # builds the package, runs examples/shop on Vite
 - **Eleven accessibility personas.**
 - **No backend:** the Vite plugin serves the routes, and `src/persona.ts` maps the persona to the shop's roles and permissions.
 
-**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to npm. It needs an npm access token in the repository secret `NPM_TOKEN`.
+**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to GitHub Packages with the workflow's own token. Only people with access to the repository can install it.
 
 Not covered yet:
 - A widget for frameworks other than React. The core, routes, CLI and accessibility layer don't depend on React.
@@ -178,4 +195,10 @@ Not covered yet:
 
 ## Licence
 
-MIT © Elise Fiskeseth
+Persona DevTools is based on persona tooling by Kateryna Porshnieva and is licensed under her terms, the [Functional Source License 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT). Elise Fiskeseth's changes and additions are under the same terms.
+
+- **Allowed:** using it for your own work and inside your organisation, changing it, and sharing it, as long as the licence and the copyright notices come along.
+- **Not allowed:** offering it, or something substantially similar, to others as a commercial product or service.
+- **After two years:** each version may also be used under the MIT licence, two years after its original release.
+
+`LICENSE` has the full terms.

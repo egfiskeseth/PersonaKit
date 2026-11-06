@@ -1,5 +1,5 @@
 /**
- * What `persona-devtools/react` resolves to in production builds: the same
+ * What `@egfiskeseth/persona-devtools/react` resolves to in production builds: the same
  * names, doing nothing. Bundlers pick it through the "production" export condition, so a
  * widget left in the app ships no persona switching, no editor and no routes to call.
  */

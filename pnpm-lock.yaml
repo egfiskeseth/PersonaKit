@@ -30,6 +30,9 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@egfiskeseth/persona-devtools':
+        specifier: workspace:*
+        version: link:../../packages/persona-devtools
       '@types/react':
         specifier: ^19.1.8
         version: 19.3.0
@@ -39,9 +42,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.5.2
         version: 4.7.0(vite@6.4.5(@types/node@22.20.5)(tsx@4.23.15))
-      persona-devtools:
-        specifier: workspace:*
-        version: link:../../packages/persona-devtools
       vite:
         specifier: ^6.3.5
         version: 6.4.5(@types/node@22.20.5)(tsx@4.23.15)

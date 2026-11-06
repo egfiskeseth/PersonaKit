@@ -43,16 +43,16 @@ Leave `auth` out. The persona then exists only in the browser. The app reads it 
 
 ## 4. Wire it in
 
-- **Vite:** `plugins: [react(), personaDevtools()]` from `persona-devtools/vite`.
+- **Vite:** `plugins: [react(), personaDevtools()]` from `@egfiskeseth/persona-devtools/vite`.
 - **Next.js (App Router):** `app/api/persona-devtools/[...path]/route.ts`:
   ```ts
-  import { createPersonaDevtools } from "persona-devtools";
+  import { createPersonaDevtools } from "@egfiskeseth/persona-devtools";
   import config from "@/persona-devtools.config";
   const kit = createPersonaDevtools(config);
   export const GET = kit.fetch, POST = kit.fetch, PUT = kit.fetch, DELETE = kit.fetch;
   ```
 - **Express or another Node server:** `app.use(nodeMiddleware(createPersonaDevtools(config)))` before the app's routes.
-- **The widget:** render `<PersonaDevtools />` once, near the root, from `persona-devtools/react`. Pass `onSwitch` so the app refetches who is signed in without a reload. recipes.md has the call for each data library. Components that read `usePersona()` re-render by themselves. With neither, the widget reloads the page, which always works.
+- **The widget:** render `<PersonaDevtools />` once, near the root, from `@egfiskeseth/persona-devtools/react`. Pass `onSwitch` so the app refetches who is signed in without a reload. recipes.md has the call for each data library. Components that read `usePersona()` re-render by themselves. With neither, the widget reloads the page, which always works.
 
 You don't need `import.meta.env.DEV` around the widget: production builds resolve `/react` to a stub that renders nothing.
 

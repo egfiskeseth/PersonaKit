@@ -80,7 +80,7 @@ export default defineConfig({
 
 ```tsx
 // src/persona.ts: the one place the app maps a persona to its own terms
-import { usePersona as usePersonaDevtools } from "persona-devtools/react";
+import { usePersona as usePersonaDevtools } from "@egfiskeseth/persona-devtools/react";
 
 const PERMISSIONS = { admin: { manage: true }, customer: { manage: false }, guest: { manage: false } } as const;
 

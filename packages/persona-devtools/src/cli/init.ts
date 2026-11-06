@@ -62,8 +62,8 @@ function configFile(d: Detected): string {
       : `  // No auth library found, so personas are known only to the frontend: read them with
   // usePersona(). If the app has its own login, add an \`auth\` adapter (see the setup guide).
   // auth: { ensureUser, signIn, currentUser, resetUser },`;
-  return `import { defineConfig, defineTemplate } from "persona-devtools";
-import { fileStore } from "persona-devtools/node";
+  return `import { defineConfig, defineTemplate } from "@egfiskeseth/persona-devtools";
+import { fileStore } from "@egfiskeseth/persona-devtools/node";
 
 /**
  * Persona DevTools for this project. Development only: see the package README.
@@ -117,16 +117,16 @@ up or change it, follow .claude/skills/persona-devtools/SKILL.md.
 
 function wiringHint(d: Detected): string {
   const onSwitch = d.data[0] ? ` onSwitch={${d.data[0].onSwitch}}` : "";
-  const widget = `  <PersonaDevtools${onSwitch} />   // from "persona-devtools/react"`;
+  const widget = `  <PersonaDevtools${onSwitch} />   // from "@egfiskeseth/persona-devtools/react"`;
   if (d.framework === "vite") {
-    return `  1. vite.config: plugins: [react(), personaDevtools()]   // from "persona-devtools/vite"
+    return `  1. vite.config: plugins: [react(), personaDevtools()]   // from "@egfiskeseth/persona-devtools/vite"
   2. In the app's root component:
 ${widget}`;
   }
   if (d.framework === "next") {
     return `  1. app/api/persona-devtools/[...path]/route.ts:
        import config from "@/persona-devtools.config";
-       const kit = createPersonaDevtools(config);   // from "persona-devtools"
+       const kit = createPersonaDevtools(config);   // from "@egfiskeseth/persona-devtools"
        export const GET = kit.fetch, POST = kit.fetch, PUT = kit.fetch, DELETE = kit.fetch;
   2. In the root layout, inside a client component:
 ${widget}`;

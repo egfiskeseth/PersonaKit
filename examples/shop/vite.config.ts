@@ -1,4 +1,4 @@
-import { personaDevtools } from "persona-devtools/vite";
+import { personaDevtools } from "@egfiskeseth/persona-devtools/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 

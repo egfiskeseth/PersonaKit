@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Denied } from "../components";
-import { usePersona as usePersonaDevtools } from "persona-devtools/react";
+import { usePersona as usePersonaDevtools } from "@egfiskeseth/persona-devtools/react";
 import { PERMISSIONS, ROLE_LABELS, ROLES, permissionList, usePersona, type Permissions } from "../persona";
 import { Link } from "../router";
 import { discountFor, removeCustomer, resetDemoData, setSettings, useShop } from "../store";

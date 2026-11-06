@@ -1,5 +1,5 @@
 {
-  "name": "persona-devtools",
+  "name": "@egfiskeseth/persona-devtools",
   "version": "0.1.0",
   "description": "Switch between test personas in your own app while you develop: a widget, a persona editor, accessibility simulations, and sign-in through your app's own auth.",
   "keywords": [
@@ -14,11 +14,16 @@
     "test-users",
     "roles"
   ],
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "author": "Elise Fiskeseth",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/egfiskeseth/PersonaKit.git",
+    "directory": "packages/persona-devtools"
+  },
   "type": "module",
   "publishConfig": {
-    "access": "public"
+    "registry": "https://npm.pkg.github.com"
   },
   "exports": {
     ".": {
