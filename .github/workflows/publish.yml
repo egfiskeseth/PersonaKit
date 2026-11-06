@@ -2,8 +2,7 @@
 #   1. bump "version" in packages/persona-devtools/package.json and commit
 #   2. git tag v0.2.0 && git push --tags
 #
-# Needs an npm automation token in the repository secret NPM_TOKEN, or npm "trusted publishing"
-# configured for this repository and workflow on npmjs.com (then the token isn't needed).
+# Needs an npm access token that can publish persona-devtools, in the repository secret NPM_TOKEN.
 name: Publish
 
 on:
@@ -12,7 +11,9 @@ on:
 
 permissions:
   contents: read
-  id-token: write # provenance: npm shows which commit and workflow built each version
+  # With a public repository, add `id-token: write` here and "provenance": true to the
+  # package's publishConfig: npm then shows which commit built each version. npm can't
+  # attach provenance from a private repository.
 
 jobs:
   publish:

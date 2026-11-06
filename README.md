@@ -169,7 +169,7 @@ pnpm dev           # builds the package, runs examples/shop on Vite
 - **Eleven accessibility personas.**
 - **No backend:** the Vite plugin serves the routes, and `src/persona.ts` maps the persona to the shop's roles and permissions.
 
-**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to npm with provenance. It needs an npm token in the `NPM_TOKEN` secret, or npm trusted publishing set up for the repository.
+**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to npm. It needs an npm access token in the repository secret `NPM_TOKEN`.
 
 Not covered yet:
 - A widget for frameworks other than React. The core, routes, CLI and accessibility layer don't depend on React.
