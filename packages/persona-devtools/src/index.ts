@@ -1,11 +1,12 @@
-import type { ParamSchema, Persona, PersonaKitConfig, PersonaStore, Template } from "./types";
+import type { ParamSchema, Persona, PersonaDevtoolsConfig, PersonaStore, Template } from "./types";
 
-export { createPersonaKit, DEFAULT_BASE_PATH, isLoopbackHost, type PersonaKit } from "./handler";
+export { createPersonaDevtools, DEFAULT_BASE_PATH, isLoopbackHost, type PersonaDevtools } from "./handler";
 export { isSafePath, resolveParams, validatePersona } from "./validate";
 export type * from "./types";
+export { NO_NEEDS, parseNeeds, type AccessibilityNeeds } from "./a11y/needs";
 
-/** Identity helper that types a whole config. */
-export function definePersonaKit(config: PersonaKitConfig): PersonaKitConfig {
+/** Types a whole config. Put it in `persona-devtools.config.ts` as the default export. */
+export function defineConfig(config: PersonaDevtoolsConfig): PersonaDevtoolsConfig {
   return config;
 }
 

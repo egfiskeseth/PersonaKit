@@ -15,9 +15,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@persona-kit/cli": "workspace:*",
-    "@persona-kit/core": "workspace:*",
-    "@persona-kit/react": "workspace:*",
+    "@kraftlauget/persona-devtools": "workspace:*",
     "@types/express": "^5.0.3",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

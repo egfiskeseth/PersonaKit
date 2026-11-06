@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createPersonaKit, defineTemplate, memoryStore, type PersonaKitConfig } from "./index";
+import { createPersonaDevtools, defineTemplate, memoryStore, type PersonaDevtoolsConfig } from "./index";
 
-function setup(overrides: Partial<PersonaKitConfig> = {}) {
+function setup(overrides: Partial<PersonaDevtoolsConfig> = {}) {
   const accounts = new Map<string, { items: number }>();
   const sessions = new Map<string, string>();
   const seeds: string[] = [];
   let next = 0;
 
-  const config: PersonaKitConfig = {
+  const config: PersonaDevtoolsConfig = {
     enabled: true,
     store: memoryStore([
       { id: "fresh", name: "Fresh", template: "empty" },
@@ -59,11 +59,11 @@ function setup(overrides: Partial<PersonaKitConfig> = {}) {
     },
     ...overrides,
   };
-  const kit = createPersonaKit(config);
+  const kit = createPersonaDevtools(config);
   return { kit, accounts, seeds };
 }
 
-const BASE = "http://localhost:5173/api/persona-kit";
+const BASE = "http://localhost:5173/api/persona-devtools";
 
 /** Signs in and returns the cookies a browser would send next. */
 async function signIn(kit: ReturnType<typeof setup>["kit"], query: string) {
@@ -87,12 +87,12 @@ describe("routing and the localhost guard", () => {
   it("leaves requests outside the base path to the app", async () => {
     const { kit } = setup();
     expect(await kit.handle(new Request("http://localhost:5173/api/tasks"))).toBeNull();
-    expect(await kit.handle(new Request("http://localhost:5173/api/persona-kitchen"))).toBeNull();
+    expect(await kit.handle(new Request("http://localhost:5173/api/persona-devtoolschen"))).toBeNull();
   });
 
   it("answers 404 on a host that is not this machine", async () => {
     const { kit } = setup();
-    const response = await kit.fetch(new Request("https://app.example.com/api/persona-kit/personas"));
+    const response = await kit.fetch(new Request("https://app.example.com/api/persona-devtools/personas"));
     expect(response.status).toBe(404);
   });
 
@@ -103,8 +103,8 @@ describe("routing and the localhost guard", () => {
 
   it("accepts 127.0.0.1 and an explicitly allowed host", async () => {
     const { kit } = setup({ allowedHosts: ["web"] });
-    expect((await kit.fetch(new Request("http://127.0.0.1:3000/api/persona-kit/personas"))).status).toBe(200);
-    expect((await kit.fetch(new Request("http://web:3000/api/persona-kit/personas"))).status).toBe(200);
+    expect((await kit.fetch(new Request("http://127.0.0.1:3000/api/persona-devtools/personas"))).status).toBe(200);
+    expect((await kit.fetch(new Request("http://web:3000/api/persona-devtools/personas"))).status).toBe(200);
   });
 });
 
@@ -116,7 +116,7 @@ describe("sign-in", () => {
     expect(response.headers.get("location")).toBe("/tasks");
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^sid=/),
-      expect.stringMatching(/^pk_persona=busy:user-busy;/),
+      expect.stringMatching(/^pd_persona=busy:user-busy;/),
     ]);
     expect(accounts.get("user-busy")).toEqual({ items: 7 });
 
@@ -279,5 +279,85 @@ describe("editing personas", () => {
     const { kit } = setup({ store: memoryStore([], { readonly: true }) });
     const response = await kit.fetch(put("x", { persona: { id: "x", name: "x", template: "empty" } }));
     expect(response.status).toBe(405);
+  });
+});
+
+describe("switching without a reload (POST /session)", () => {
+  it("signs in through the app's auth and answers with the persona", async () => {
+    const { kit, accounts } = setup();
+    const response = await kit.fetch(post("/session", "", { persona: "busy" }));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { userId: string; persona: { id: string; params: { items: number } } };
+    expect(body.persona.id).toBe("busy");
+    expect(body.persona.params.items).toBe(7);
+    expect(accounts.get("user-busy")?.items).toBe(7);
+    const cookies = response.headers.getSetCookie().join(" ");
+    expect(cookies).toContain("sid=");
+    expect(cookies).toContain("pd_persona=busy");
+  });
+
+  it("refuses a switch from another site", async () => {
+    const { kit } = setup();
+    const response = await kit.fetch(post("/session", "", { persona: "busy" }, { origin: "https://evil.example" }));
+    expect(response.status).toBe(403);
+  });
+
+  it("refuses a form post, which needs no CORS preflight", async () => {
+    const { kit } = setup();
+    const response = await kit.fetch(post("/session", "", { persona: "busy" }, { "content-type": "application/x-www-form-urlencoded" }));
+    expect(response.status).toBe(415);
+  });
+});
+
+describe("without auth (frontend-only apps)", () => {
+  it("switches with its own cookie, and /state reads it back", async () => {
+    const { kit } = setup({ auth: undefined });
+    const response = await kit.fetch(post("/session", "", { persona: "busy" }));
+    expect(response.status).toBe(200);
+    const cookie = response.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    expect(cookie).toContain("pd_persona=busy");
+    const state = (await (await kit.fetch(new Request(`${BASE}/state`, { headers: { cookie } }))).json()) as { persona: { id: string } | null };
+    expect(state.persona?.id).toBe("busy");
+  });
+
+  it("offers no reseed or empty, since there is no account to change", async () => {
+    const { kit } = setup({ auth: undefined });
+    const { cookie } = await signIn(kit, "as=busy");
+    const { commands } = (await (await kit.fetch(new Request(`${BASE}/commands`, { headers: { cookie } }))).json()) as { commands: { id: string }[] };
+    expect(commands.map((c) => c.id)).toEqual(["add"]);
+  });
+});
+
+describe("roles and accessibility on personas", () => {
+  const roles = { admin: { label: "Administrator" }, guest: { label: "Guest" } };
+
+  it("lists the roles with the personas", async () => {
+    const { kit } = setup({ roles });
+    const data = (await (await kit.fetch(new Request(`${BASE}/personas`))).json()) as { roles: typeof roles };
+    expect(data.roles).toEqual(roles);
+  });
+
+  it("saves a known role and only the accessibility needs that are on", async () => {
+    const { kit } = setup({ roles });
+    const persona = {
+      id: "mona",
+      name: "Mona",
+      template: "empty",
+      role: "guest",
+      accessibility: { vision: "grayscale", zoom: "100", keyboardOnly: false, screenReader: true, made: "up" },
+    };
+    const response = await kit.fetch(new Request(`${BASE}/personas/mona`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ persona, create: true }) }));
+    expect(response.status).toBe(200);
+    const { persona: saved } = (await response.json()) as { persona: { role: string; accessibility: Record<string, unknown> } };
+    expect(saved.role).toBe("guest");
+    expect(saved.accessibility).toEqual({ vision: "grayscale", screenReader: true });
+  });
+
+  it("refuses a role the config does not define", async () => {
+    const { kit } = setup({ roles });
+    const persona = { id: "x", name: "X", template: "empty", role: "superuser" };
+    const response = await kit.fetch(new Request(`${BASE}/personas/x`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ persona, create: true }) }));
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toContain("admin, guest");
   });
 });

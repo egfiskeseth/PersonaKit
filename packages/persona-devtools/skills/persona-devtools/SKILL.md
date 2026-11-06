@@ -1,11 +1,11 @@
 ---
-name: setup-persona-kit
-description: Add persona-kit to a project, so developers sign in locally as ready-made test personas and change their state from a palette. Use when asked to set up personas, test accounts, seeded dev logins or a dev palette in a web project. Skip projects with no user accounts.
+name: setup-persona-devtools
+description: Add persona-devtools to a project, so developers sign in locally as ready-made test personas and change their state from a palette. Use when asked to set up personas, test accounts, seeded dev logins or a dev palette in a web project. Skip projects with no user accounts.
 ---
 
-# Set up persona-kit
+# Set up persona-devtools
 
-The goal is one URL, `/api/persona-kit/sign-in?as=<persona>`, that signs a developer in to a seeded local account, plus the palette on every screen. The [README](../../README.md) is the reference for every option; this is the order of work.
+The goal is one URL, `/api/persona-devtools/sign-in?as=<persona>`, that signs a developer in to a seeded local account, plus the palette on every screen. The [README](../../README.md) is the reference for every option; this is the order of work.
 
 ## 1. Read the project before writing anything
 
@@ -16,7 +16,7 @@ Find and read:
 - **Server.** Express, Hono, Fastify, Next.js App Router, Remix or something else, and where routes are registered.
 - **Client.** The React root, and how the app refreshes data (TanStack Query, SWR, a store, or reloads).
 
-If the project has no user accounts, stop and say so: persona-kit has nothing to sign in to.
+If the project has no user accounts, stop and say so: persona-devtools has nothing to sign in to.
 
 ## 2. Write the adapter
 
@@ -41,10 +41,10 @@ Write `personas.json` with three personas: `fresh` (empty), a typical one, and a
 
 Start the app, then:
 
-1. `persona-kit personas --url <origin>` lists the three personas.
-2. Open `<origin>/api/persona-kit/sign-in?as=<typical>` and confirm the app shows that persona's data.
+1. `persona-devtools personas --url <origin>` lists the three personas.
+2. Open `<origin>/api/persona-devtools/sign-in?as=<typical>` and confirm the app shows that persona's data.
 3. Press backtick, run a command, and confirm the screen updates.
-4. Request `/api/persona-kit/personas` with `Host: example.com` and confirm a 404.
-5. Run the project's own tests and build, and confirm the production bundle doesn't contain `persona-kit`.
+4. Request `/api/persona-devtools/personas` with `Host: example.com` and confirm a 404.
+5. Run the project's own tests and build, and confirm the production bundle doesn't contain `persona-devtools`.
 
 Report what each step showed. Don't claim a step you didn't run.

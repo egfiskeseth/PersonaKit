@@ -2,21 +2,21 @@
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 
-const HELP = `persona-kit: drive a local app's personas from a terminal.
+const HELP = `persona-devtools: drive a local app's personas from a terminal.
 
 Usage
-  persona-kit personas                      what each persona starts with
-  persona-kit url <persona> [path]          the sign-in URL for a persona and a screen
-  persona-kit open <persona> [path]         the same, opened in the default browser
-  persona-kit state --as <persona>          sign in and show who you are
-  persona-kit commands --as <persona>       what the palette can do to this account
-  persona-kit run <command> [count] --as <persona>
-  persona-kit reseed --as <persona>         back to the persona's starting data
+  persona-devtools personas                      what each persona starts with
+  persona-devtools url <persona> [path]          the sign-in URL for a persona and a screen
+  persona-devtools open <persona> [path]         the same, opened in the default browser
+  persona-devtools state --as <persona>          sign in and show who you are
+  persona-devtools commands --as <persona>       what the palette can do to this account
+  persona-devtools run <command> [count] --as <persona>
+  persona-devtools reseed --as <persona>         back to the persona's starting data
 
 Options
-  --as <persona>   defaults to PERSONA_KIT_PERSONA
-  --url <origin>   defaults to PERSONA_KIT_URL, then http://localhost:5173
-  --base <path>    defaults to PERSONA_KIT_BASE, then /api/persona-kit
+  --as <persona>   defaults to PERSONA_DEVTOOLS_PERSONA
+  --url <origin>   defaults to PERSONA_DEVTOOLS_URL, then http://localhost:5173
+  --base <path>    defaults to PERSONA_DEVTOOLS_BASE, then /api/persona-devtools
   --reset          with url or open: reseed on sign-in
 `;
 
@@ -33,8 +33,8 @@ const { values, positionals } = parseArgs({
   },
 });
 
-const origin = (values.url ?? process.env.PERSONA_KIT_URL ?? "http://localhost:5173").replace(/\/+$/, "");
-const base = (values.base ?? process.env.PERSONA_KIT_BASE ?? "/api/persona-kit").replace(/\/+$/, "");
+const origin = (values.url ?? process.env.PERSONA_DEVTOOLS_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+const base = (values.base ?? process.env.PERSONA_DEVTOOLS_BASE ?? "/api/persona-devtools").replace(/\/+$/, "");
 const api = `${origin}${base}`;
 
 async function call<T>(method: string, path: string, cookie = "", body?: unknown): Promise<T> {
@@ -58,7 +58,7 @@ async function call<T>(method: string, path: string, cookie = "", body?: unknown
   if (!response.ok) {
     throw new CliError(
       (data as { error?: string } | null)?.error ??
-        (response.status === 404 ? `persona-kit does not answer at ${api}. Check --base.` : `${method} ${path}: ${response.status}`),
+        (response.status === 404 ? `persona-devtools does not answer at ${api}. Check --base.` : `${method} ${path}: ${response.status}`),
     );
   }
   return data as T;
@@ -90,8 +90,8 @@ async function signIn(persona: string): Promise<string> {
 }
 
 function persona(): string {
-  const id = values.as ?? process.env.PERSONA_KIT_PERSONA;
-  if (!id) throw new CliError("Name a persona with --as <persona> or PERSONA_KIT_PERSONA.");
+  const id = values.as ?? process.env.PERSONA_DEVTOOLS_PERSONA;
+  if (!id) throw new CliError("Name a persona with --as <persona> or PERSONA_DEVTOOLS_PERSONA.");
   return id;
 }
 
@@ -137,8 +137,8 @@ async function main() {
     }
     case "url":
     case "open": {
-      const id = rest[0] ?? values.as ?? process.env.PERSONA_KIT_PERSONA;
-      if (!id) throw new CliError(`Usage: persona-kit ${command} <persona> [path]`);
+      const id = rest[0] ?? values.as ?? process.env.PERSONA_DEVTOOLS_PERSONA;
+      if (!id) throw new CliError(`Usage: persona-devtools ${command} <persona> [path]`);
       const url = signInUrl(id, rest[1], values.reset);
       console.log(url);
       if (command === "open") openInBrowser(url);
@@ -168,7 +168,7 @@ async function main() {
     case "reseed":
     case "run": {
       const id = command === "reseed" ? "reseed" : rest[0];
-      if (!id) throw new CliError("Usage: persona-kit run <command> [count] --as <persona>");
+      if (!id) throw new CliError("Usage: persona-devtools run <command> [count] --as <persona>");
       const countArg = command === "reseed" ? undefined : rest[1];
       let count: number | undefined;
       if (countArg !== undefined) {
@@ -181,7 +181,7 @@ async function main() {
       return;
     }
     default:
-      throw new CliError(`Unknown command ${command}. Run persona-kit --help.`);
+      throw new CliError(`Unknown command ${command}. Run persona-devtools --help.`);
   }
 }
 

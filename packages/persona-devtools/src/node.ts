@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname } from "node:path";
-import type { PersonaKit } from "./handler";
+import type { PersonaDevtools } from "./handler";
 import type { Persona, PersonaStore } from "./types";
 
 /**
@@ -73,7 +73,7 @@ async function send(res: ServerResponse, response: Response) {
  * Connect-style middleware for Express, Fastify's middie, Vite's dev server and plain `node:http`.
  * Mount it before the app's routes; requests outside the base path go to `next`.
  */
-export function nodeMiddleware(kit: PersonaKit) {
+export function nodeMiddleware(kit: PersonaDevtools) {
   return async (req: IncomingMessage, res: ServerResponse, next?: Next) => {
     const path = (req as IncomingMessage & { originalUrl?: string }).originalUrl ?? req.url ?? "/";
     const pathname = path.split("?")[0] ?? "/";

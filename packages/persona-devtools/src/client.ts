@@ -1,6 +1,6 @@
-import type { CommandsResponse, Persona, PersonaSummary, PersonasResponse, StateResponse } from "@persona-kit/core";
+import type { CommandsResponse, Persona, PersonaSummary, PersonasResponse, StateResponse } from "./types";
 
-export class PersonaKitError extends Error {}
+export class PersonaDevtoolsError extends Error {}
 
 export function createClient(basePath: string) {
   const base = basePath.replace(/\/+$/, "");
@@ -17,15 +17,15 @@ export function createClient(basePath: string) {
     try {
       data = text ? JSON.parse(text) : null;
     } catch {
-      // Not JSON: a 404 from a server without persona-kit mounted, most often.
+      // Not JSON: a 404 from a server without persona-devtools mounted, most often.
     }
     if (!response.ok) {
       const message =
         (data as { error?: string } | null)?.error ??
         (response.status === 404
-          ? `Nothing answers at ${base}. Is persona-kit mounted there, and is this localhost?`
+          ? `Nothing answers at ${base}. Is persona-devtools mounted there, and is this localhost?`
           : `${method} ${path} failed with ${response.status}.`);
-      throw new PersonaKitError(message);
+      throw new PersonaDevtoolsError(message);
     }
     return data as T;
   }
@@ -33,6 +33,9 @@ export function createClient(basePath: string) {
   return {
     personas: () => request<PersonasResponse>("GET", "/personas"),
     state: () => request<StateResponse>("GET", "/state"),
+    /** Signs in as a persona without leaving the page. */
+    session: (id: string, options: { reset?: boolean } = {}) =>
+      request<StateResponse>("POST", "/session", { persona: id, reset: options.reset === true }),
     commands: () => request<CommandsResponse>("GET", "/commands"),
     run: (id: string, count?: number) =>
       request<{ message: string; count: number }>("POST", `/commands/${encodeURIComponent(id)}`, count ? { count } : {}),
@@ -48,4 +51,4 @@ export function createClient(basePath: string) {
   };
 }
 
-export type PersonaKitClient = ReturnType<typeof createClient>;
+export type PersonaDevtoolsClient = ReturnType<typeof createClient>;

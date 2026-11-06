@@ -1,3 +1,5 @@
+import type { AccessibilityNeeds } from "./a11y/needs";
+
 export type ParamValue = string | number | boolean;
 
 /** One knob a persona can turn on its template, shown as a field in the persona editor. */
@@ -38,6 +40,19 @@ export interface Persona {
   landing?: string;
   /** Values for the template's params. Missing ones take the template default. */
   params?: Record<string, ParamValue>;
+  /** A key of `config.roles`. What the role means is up to the app; the widget shows its label. */
+  role?: string;
+  /** Accessibility needs the widget simulates while this persona is active. Only the ones that are on. */
+  accessibility?: Partial<AccessibilityNeeds>;
+}
+
+/** How the widget shows a role. The app decides what the role may do. */
+export interface RoleSpec {
+  label: string;
+  /** A CSS colour for the role's badge in the widget. */
+  color?: string;
+  /** What the role may do, in words, for the widget's persona list. Not enforced by the widget. */
+  description?: string;
 }
 
 export interface SeedContext<P> {
@@ -74,7 +89,11 @@ export interface Account {
 
 type MaybePromise<T> = T | Promise<T>;
 
-/** The four things persona-kit needs from the app's own auth and database. */
+/**
+ * The four things persona-devtools needs from the app's own auth and database. Leave `auth`
+ * out of the config for an app without a backend: the persona is then only known to the
+ * frontend, through `usePersona()`.
+ */
 export interface AuthAdapter {
   /** Find the persona's account, creating it the first time. */
   ensureUser(persona: Persona, request: Request): MaybePromise<Account>;
@@ -84,7 +103,7 @@ export interface AuthAdapter {
   resetUser(userId: string, request: Request): MaybePromise<void>;
   /**
    * The user the request is signed in as, from the app's own session. When omitted,
-   * persona-kit trusts its own `pk_persona` cookie, set at sign-in.
+   * persona-devtools trusts its own `pd_persona` cookie, set at sign-in.
    */
   currentUser?(request: Request): MaybePromise<string | null>;
 }
@@ -120,12 +139,18 @@ export interface PersonaStore {
   readonly?: boolean;
 }
 
-export interface PersonaKitConfig {
+export interface PersonaDevtoolsConfig {
   templates: Record<string, AnyTemplate>;
   store: PersonaStore;
-  auth: AuthAdapter;
+  /**
+   * Signs the app in as the persona's own user, so its backend enforces its real rules.
+   * Without it, switching persona only changes what `usePersona()` returns in the browser.
+   */
+  auth?: AuthAdapter;
+  /** The roles personas can have, keyed by id. Optional. */
+  roles?: Record<string, RoleSpec>;
   commands?: Record<string, Command>;
-  /** Where the routes are mounted. Defaults to `/api/persona-kit`. */
+  /** Where the routes are mounted. Defaults to `/api/persona-devtools`. */
   basePath?: string;
   /** Where sign-in lands when neither `returnTo` nor the persona's landing is set. Defaults to `/`. */
   defaultLanding?: string;
@@ -154,6 +179,7 @@ export interface TemplateSummary {
 export interface PersonasResponse {
   personas: PersonaSummary[];
   templates: TemplateSummary[];
+  roles: Record<string, RoleSpec>;
   readonly: boolean;
 }
 

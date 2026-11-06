@@ -4,17 +4,19 @@ import type {
   CommandContext,
   CommandSummary,
   Persona,
-  PersonaKitConfig,
+  PersonaDevtoolsConfig,
   PersonaSummary,
 } from "./types";
 import { isSafePath, resolveParams, validatePersona } from "./validate";
 
-export const DEFAULT_BASE_PATH = "/api/persona-kit";
-const PERSONA_COOKIE = "pk_persona";
+import { DEFAULT_BASE_PATH } from "./constants";
 
-export interface PersonaKit {
+export { DEFAULT_BASE_PATH };
+const PERSONA_COOKIE = "pd_persona";
+
+export interface PersonaDevtools {
   basePath: string;
-  /** Answers a persona-kit route, or returns null so the app handles the request. */
+  /** Answers a persona-devtools route, or returns null so the app handles the request. */
   handle(request: Request): Promise<Response | null>;
   /** Like `handle`, but answers 404 for anything outside the base path. */
   fetch(request: Request): Promise<Response>;
@@ -71,7 +73,7 @@ function safeDecode(value: string): string | null {
 }
 
 /** Serve sign-in, personas and commands for one app. Mount `handle` in front of the app's own routes. */
-export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
+export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDevtools {
   const basePath = (config.basePath ?? DEFAULT_BASE_PATH).replace(/\/+$/, "");
   const { auth, store, templates } = config;
 
@@ -99,11 +101,13 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
 
   async function reseed(persona: Persona, userId: string, request: Request) {
     templateOf(persona);
+    if (!auth) return;
     await auth.resetUser(userId, request);
     await seed(persona, userId, request);
   }
 
-  const builtIns: Record<string, Command> = {
+  // Without auth there is no account on a server to reseed or empty.
+  const builtIns: Record<string, Command> = !auth ? {} : {
     reseed: {
       title: "Reseed this account",
       group: "Account",
@@ -150,7 +154,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
         throw new HttpError(403, "Unreadable Origin header.");
       }
       if (!isLoopbackHost(host) && !(config.allowedHosts ?? []).includes(host)) {
-        throw new HttpError(403, "persona-kit only accepts writes from this machine.");
+        throw new HttpError(403, "persona-devtools only accepts writes from this machine.");
       }
     }
   }
@@ -178,37 +182,65 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
         cookieUser = safeDecode(cookie.slice(index + 1));
       }
     }
-    const userId = auth.currentUser ? await auth.currentUser(request) : cookieUser;
+    const userId = auth?.currentUser ? await auth.currentUser(request) : cookieUser;
     if (!userId || userId !== cookieUser) return { userId: userId ?? null, persona: null };
     const persona = (await store.load()).find((p) => p.id === cookiePersona) ?? null;
     return { userId, persona };
   }
 
+  /**
+   * Signs the browser in as a persona: through the app's own auth when there is one, and with
+   * persona-devtools' own cookie either way. Returns the headers that do it.
+   */
+  async function startSession(request: Request, persona: Persona, options: { reset: boolean; seed: boolean }) {
+    templateOf(persona);
+    let userId = `persona:${persona.id}`;
+    const headers = new Headers();
+    if (auth) {
+      const account = await auth.ensureUser(persona, request);
+      userId = account.userId;
+      if (options.reset && !account.created) await auth.resetUser(account.userId, request);
+      if ((account.created || options.reset) && options.seed) await seed(persona, account.userId, request);
+      new Headers(await auth.signIn(account.userId, request)).forEach((value, key) => headers.append(key, value));
+    }
+    headers.append(
+      "Set-Cookie",
+      `${PERSONA_COOKIE}=${encodeURIComponent(persona.id)}:${encodeURIComponent(userId)}; Path=/; SameSite=Lax`,
+    );
+    headers.set("Cache-Control", "no-store");
+    return { headers, userId };
+  }
+
+  async function findPersona(id: unknown): Promise<Persona> {
+    if (typeof id !== "string" || !id) throw new HttpError(400, "Name a persona.");
+    const persona = (await store.load()).find((p) => p.id === id);
+    if (!persona) throw new HttpError(404, `No persona called ${id}.`);
+    return persona;
+  }
+
+  /** `GET /sign-in?as=<id>`: for links, the CLI and a first visit. Redirects back into the app. */
   async function signIn(request: Request, url: URL): Promise<Response> {
     const id = url.searchParams.get("as");
     if (!id) throw new HttpError(400, "Name a persona: ?as=<id>.");
-    const persona = (await store.load()).find((p) => p.id === id);
-    if (!persona) throw new HttpError(404, `No persona called ${id}.`);
-    templateOf(persona);
-
-    const account = await auth.ensureUser(persona, request);
+    const persona = await findPersona(id);
     // A link from another site (a chat, a pull request) may sign in, but never throws data away.
     const crossSite = request.headers.get("sec-fetch-site") === "cross-site";
-    const reset = url.searchParams.get("reset") === "1" && !crossSite;
-    const shouldSeed = url.searchParams.get("seed") !== "0";
-    if (reset && !account.created) await auth.resetUser(account.userId, request);
-    if ((account.created || reset) && shouldSeed) await seed(persona, account.userId, request);
-
-    const headers = new Headers(await auth.signIn(account.userId, request));
-    headers.append(
-      "Set-Cookie",
-      `${PERSONA_COOKIE}=${encodeURIComponent(persona.id)}:${encodeURIComponent(account.userId)}; Path=/; SameSite=Lax`,
-    );
+    const { headers } = await startSession(request, persona, {
+      reset: url.searchParams.get("reset") === "1" && !crossSite,
+      seed: url.searchParams.get("seed") !== "0",
+    });
     const returnTo = url.searchParams.get("returnTo");
-    const landing = isSafePath(returnTo) ? returnTo : (persona.landing ?? config.defaultLanding ?? "/");
-    headers.set("Location", landing);
-    headers.set("Cache-Control", "no-store");
+    headers.set("Location", isSafePath(returnTo) ? returnTo : (persona.landing ?? config.defaultLanding ?? "/"));
     return new Response(null, { status: 303, headers });
+  }
+
+  /** `POST /session { persona, reset? }`: what the widget uses to switch without a reload. */
+  async function switchSession(request: Request): Promise<Response> {
+    assertWritable(request);
+    const body = await readBody(request);
+    const persona = await findPersona(body.persona);
+    const { headers, userId } = await startSession(request, persona, { reset: body.reset === true, seed: true });
+    return json({ userId, persona: summarize(persona) }, { headers });
   }
 
   async function listCommands(request: Request): Promise<CommandSummary[]> {
@@ -255,7 +287,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
     assertWritable(request);
     if (store.readonly) throw new HttpError(405, "This project's personas are read-only.");
     const body = await readBody(request);
-    const result = validatePersona(body.persona, templates);
+    const result = validatePersona(body.persona, templates, config.roles);
     if (!result.ok) throw new HttpError(400, result.error);
     const persona = result.value;
     if (persona.id !== id) throw new HttpError(400, "The persona's id must match the URL.");
@@ -294,6 +326,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
     const segments = path.split("/").filter(Boolean).map((s) => safeDecode(s) ?? "");
 
     if (segments[0] === "sign-in" && segments.length === 1 && method === "GET") return signIn(request, url);
+    if (segments[0] === "session" && segments.length === 1 && method === "POST") return switchSession(request);
 
     if (segments[0] === "personas") {
       if (segments.length === 1 && method === "GET") {
@@ -305,6 +338,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
             description: t.description,
             params: t.params ?? {},
           })),
+          roles: config.roles ?? {},
           readonly: store.readonly ?? false,
         });
       }
@@ -326,7 +360,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
       if (segments.length === 2 && id && method === "POST") return runCommand(request, id);
     }
 
-    throw new HttpError(404, `No persona-kit route for ${method} ${path}.`);
+    throw new HttpError(404, `No persona-devtools route for ${method} ${path}.`);
   }
 
   async function handle(request: Request): Promise<Response | null> {
@@ -337,7 +371,7 @@ export function createPersonaKit(config: PersonaKitConfig): PersonaKit {
       return await route(request, url, url.pathname.slice(basePath.length) || "/");
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, { status: error.status });
-      console.error("[persona-kit]", error);
+      console.error("[persona-devtools]", error);
       return json({ error: error instanceof Error ? error.message : "Something went wrong." }, { status: 500 });
     }
   }

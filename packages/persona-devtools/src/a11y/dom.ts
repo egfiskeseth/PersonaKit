@@ -1,116 +1,16 @@
+import { describeNeeds, type AccessibilityNeeds, type Vision } from "./needs";
+
 /**
- * Accessibility needs as a layer on any persona: "Amanda at 200 % text", "Knut with a screen
- * reader". The page applies or emulates everything it can. Zoom and reduced motion are emulated
- * here until the Chrome extension says it applies them for real; forced colours need the
- * extension. See docs/extension-accessibility.md.
- *
- * Plain DOM, no React, so it can move into the extension's content script unchanged.
- *
- * These are simulations for finding problems. They don't replace testing with a real screen
- * reader, real settings or real users.
+ * Applies accessibility needs to the page: filters, text size and spacing, keyboard only, a
+ * small-target overlay, a simulated screen reader, and emulated zoom and reduced motion.
+ * Plain DOM, no framework. Everything it adds carries `data-pd-a11y` and is removed again by
+ * the next call, so a persona never inherits the previous one's needs.
  */
-
-export const VISION = ["none", "grayscale", "protanopia", "deuteranopia", "tritanopia", "blurred"] as const;
-export type Vision = (typeof VISION)[number];
-export const TEXT_SIZES = ["100", "150", "200"] as const;
-export const ZOOMS = ["100", "200", "400"] as const;
-
-export interface Accessibility {
-  /** Colour vision or blur, as a filter on the whole page. */
-  vision: Vision;
-  /** The browser's default text size, in percent: the root font size, as a low-vision user sets it. */
-  textSize: (typeof TEXT_SIZES)[number];
-  /** WCAG 1.4.12 text spacing: line height 1.5, letters 0.12em, words 0.16em, paragraphs 2em. */
-  textSpacing: boolean;
-  /** Mouse off: clicks and pointer presses are blocked, the pointer is hidden. */
-  keyboardOnly: boolean;
-  /** Outlines click targets smaller than 24 × 24 px (WCAG 2.5.8). */
-  targetSize: boolean;
-  /** A simulated screen reader: announces focus and live regions, aloud and in a log. */
-  screenReader: boolean;
-  /** Browser zoom, in percent. Emulated here; real zoom when the extension applies it. */
-  zoom: (typeof ZOOMS)[number];
-  /** prefers-reduced-motion: reduce. Emulated here; through Chrome's emulation when the extension applies it. */
-  reducedMotion: boolean;
-  /** forced-colors: active, as Windows high contrast. Extension only, through Chrome's emulation. */
-  forcedColors: boolean;
-}
-
-export const NO_ACCESSIBILITY_NEEDS: Accessibility = {
-  vision: "none",
-  textSize: "100",
-  textSpacing: false,
-  keyboardOnly: false,
-  targetSize: false,
-  screenReader: false,
-  zoom: "100",
-  reducedMotion: false,
-  forcedColors: false,
-};
-
-/** Needs the extension can apply for real. The page emulates them until it says it does. */
-export const EXTENSION_NEEDS = ["zoom", "reducedMotion", "forcedColors"] as const;
-type ExtensionNeed = (typeof EXTENSION_NEEDS)[number];
-let extensionApplies = new Set<ExtensionNeed>();
-let lastApplied: Accessibility | null = null;
-
-/** The extension says which needs it applies itself, so the page stops emulating them. */
-export function setExtensionApplies(needs: unknown): void {
-  extensionApplies = new Set(Array.isArray(needs) ? needs.filter((n): n is ExtensionNeed => EXTENSION_NEEDS.includes(n)) : []);
-  if (lastApplied) applyAccessibility(lastApplied);
-}
-
-const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback: T): T =>
-  options.includes(String(value) as T) ? (String(value) as T) : fallback;
-const flag = (value: unknown) => value === true || value === "true";
-
-/** Reads needs from persona params or an `accessibility` object. Unknown values mean "no need". */
-export function parseAccessibility(fields: Record<string, unknown>): Accessibility {
-  const d = NO_ACCESSIBILITY_NEEDS;
-  return {
-    vision: oneOf(VISION, fields.vision, d.vision),
-    textSize: oneOf(TEXT_SIZES, fields.textSize, d.textSize),
-    textSpacing: flag(fields.textSpacing),
-    keyboardOnly: flag(fields.keyboardOnly),
-    targetSize: flag(fields.targetSize),
-    screenReader: flag(fields.screenReader),
-    zoom: oneOf(ZOOMS, fields.zoom, d.zoom),
-    reducedMotion: flag(fields.reducedMotion),
-    forcedColors: flag(fields.forcedColors),
-  };
-}
-
-/** How a need is being met: by the page, emulated by the page, by the extension, or not at all. */
-export type NeedMode = "page" | "emulated" | "extension" | "missing";
-
-/** Short Norwegian labels for what is switched on, for the indicator. */
-export function describeNeeds(a: Accessibility): { label: string; mode: NeedMode }[] {
-  const out: { label: string; mode: NeedMode }[] = [];
-  const vision: Record<Vision, string> = {
-    none: "",
-    grayscale: "Utan fargar",
-    protanopia: "Raudblind (protanopi)",
-    deuteranopia: "Grønblind (deuteranopi)",
-    tritanopia: "Blå-gul-blind (tritanopi)",
-    blurred: "Uklart syn",
-  };
-  const viaExtension = (need: ExtensionNeed, fallback: NeedMode): NeedMode => (extensionApplies.has(need) ? "extension" : fallback);
-  if (a.vision !== "none") out.push({ label: vision[a.vision], mode: "page" });
-  if (a.textSize !== "100") out.push({ label: `Tekst ${a.textSize} %`, mode: "page" });
-  if (a.textSpacing) out.push({ label: "Tekstavstand", mode: "page" });
-  if (a.keyboardOnly) out.push({ label: "Berre tastatur", mode: "page" });
-  if (a.targetSize) out.push({ label: "Små klikkmål", mode: "page" });
-  if (a.screenReader) out.push({ label: "Skjermlesar (simulert)", mode: "page" });
-  if (a.zoom !== "100") out.push({ label: `Zoom ${a.zoom} %`, mode: viaExtension("zoom", "emulated") });
-  if (a.reducedMotion) out.push({ label: "Redusert rørsle", mode: viaExtension("reducedMotion", "emulated") });
-  if (a.forcedColors) out.push({ label: "Høg kontrast", mode: viaExtension("forcedColors", "missing") });
-  return out;
-}
 
 // --- Applying it to the page ------------------------------------------------------------
 
 /** Everything the layer adds to the page carries this attribute, and is left out of its effects. */
-const OWN = "data-pk-a11y";
+const OWN = "data-pd-a11y";
 let cleanups: (() => void)[] = [];
 
 /** Colour vision deficiency matrices (Machado, Oliveira & Fernandes 2009, severity 1), in linear RGB. */
@@ -134,11 +34,12 @@ function listen<K extends keyof DocumentEventMap>(type: K, handler: (event: Docu
 }
 
 /** Removes whatever the previous persona switched on, then applies these needs. */
-export function applyAccessibility(a: Accessibility): void {
+export function applyAccessibility(a: AccessibilityNeeds): void {
   for (const cleanup of cleanups.splice(0)) cleanup();
-  lastApplied = a;
   const root = document.documentElement;
-  root.dataset.a11y = describeNeeds(a).map((n) => n.label).join(", ");
+  const labels = describeNeeds(a);
+  if (labels.length) root.dataset.a11y = labels.join(", ");
+  else delete root.dataset.a11y;
 
   if (a.vision !== "none") applyVision(a.vision);
   // The browser's default text size sets the root font size; only rem/em-based styles follow it.
@@ -152,11 +53,10 @@ export function applyAccessibility(a: Accessibility): void {
   if (a.targetSize) applyTargetSizeOverlay();
   if (a.screenReader) applyScreenReader();
 
-  const zoom = extensionApplies.has("zoom") ? 1 : Number(a.zoom) / 100;
-  const reducedMotion = a.reducedMotion && !extensionApplies.has("reducedMotion");
+  const zoom = Number(a.zoom) / 100;
   if (zoom > 1) applyZoom(zoom);
-  if (zoom > 1 || reducedMotion) emulateMedia(zoom, reducedMotion);
-  showIndicator(a, zoom);
+  if (zoom > 1 || a.reducedMotion) emulateMedia(zoom, a.reducedMotion);
+  showIndicator(labels, zoom);
 }
 
 /**
@@ -227,11 +127,11 @@ function applyVision(vision: Vision) {
   svg.setAttribute(OWN, "");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("style", "position:absolute;width:0;height:0");
-  svg.innerHTML = `<filter id="pk-a11y-vision" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${MATRICES[vision]}"/></filter>`;
+  svg.innerHTML = `<filter id="pd-a11y-vision" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${MATRICES[vision]}"/></filter>`;
   document.body.appendChild(svg);
   cleanups.push(() => svg.remove());
   // A filter on the root element keeps position: fixed working, unlike on any other element.
-  addStyle("html { filter: url(#pk-a11y-vision); }");
+  addStyle("html { filter: url(#pd-a11y-vision); }");
 }
 
 function applyKeyboardOnly() {
@@ -290,20 +190,38 @@ function applyTargetSizeOverlay() {
 
 // --- Simulated screen reader ------------------------------------------------------------
 
-const ROLE_NAMES: Record<string, string> = {
-  link: "lenke",
-  button: "knapp",
-  textbox: "tekstfelt",
-  searchbox: "søkefelt",
-  checkbox: "avkryssingsboks",
-  radio: "alternativknapp",
-  combobox: "nedtrekksliste",
-  spinbutton: "talfelt",
-  heading: "overskrift",
-  img: "bilete",
-  row: "tabellrad",
-  status: "status",
+/** What the reader says, in the page's language: Norwegian on a no/nb/nn page, otherwise English. */
+const SPEECH = {
+  en: {
+    voice: /^en\b/i,
+    lang: "en-US",
+    roles: { link: "link", button: "button", textbox: "edit text", searchbox: "search field", checkbox: "checkbox", radio: "radio button", combobox: "pop-up button", spinbutton: "stepper", heading: "heading", img: "image", row: "row", status: "status" } as Record<string, string>,
+    level: (n: string) => `heading level ${n}`,
+    pressed: "pressed",
+    notPressed: "not pressed",
+    expanded: "expanded",
+    collapsed: "collapsed",
+    required: "required",
+    unavailable: "dimmed",
+    clickableRow: "(clickable row, but not announced as a link or button)",
+    start: (title: string) => `${title}. Press Tab to start.`,
+  },
+  no: {
+    voice: /^(nb|no|nn)\b/i,
+    lang: "nb-NO",
+    roles: { link: "lenke", button: "knapp", textbox: "tekstfelt", searchbox: "søkefelt", checkbox: "avkryssingsboks", radio: "alternativknapp", combobox: "nedtrekksliste", spinbutton: "talfelt", heading: "overskrift", img: "bilete", row: "tabellrad", status: "status" } as Record<string, string>,
+    level: (n: string) => `overskrift nivå ${n}`,
+    pressed: "trykt",
+    notPressed: "ikkje trykt",
+    expanded: "utvida",
+    collapsed: "samanslått",
+    required: "påkravd",
+    unavailable: "utilgjengeleg",
+    clickableRow: "(klikkbar rad, men ikkje annonsert som lenke eller knapp)",
+    start: (title: string) => `${title}. Trykk Tab for å byrje.`,
+  },
 };
+const speech = () => (/^(nb|no|nn)\b/i.test(document.documentElement.lang) ? SPEECH.no : SPEECH.en);
 
 function roleOf(el: Element): string {
   const explicit = el.getAttribute("role");
@@ -348,15 +266,16 @@ function describeElement(el: Element): { text: string; problem: boolean } {
   const name = nameOf(el);
   const parts: string[] = [];
   if (name) parts.push(name);
-  if (role === "heading") parts.push(`overskrift nivå ${el.getAttribute("aria-level") ?? el.tagName[1] ?? ""}`);
-  else if (role) parts.push(ROLE_NAMES[role] ?? role);
+  const t = speech();
+  if (role === "heading") parts.push(t.level(el.getAttribute("aria-level") ?? el.tagName[1] ?? ""));
+  else if (role) parts.push(t.roles[role] ?? role);
   const pressed = el.getAttribute("aria-pressed");
-  if (pressed) parts.push(pressed === "true" ? "trykt" : "ikkje trykt");
-  if (el.getAttribute("aria-expanded")) parts.push(el.getAttribute("aria-expanded") === "true" ? "utvida" : "samanslått");
-  if ((el as HTMLInputElement).required) parts.push("påkravd");
-  if ((el as HTMLInputElement).disabled || el.getAttribute("aria-disabled") === "true") parts.push("utilgjengeleg");
+  if (pressed) parts.push(pressed === "true" ? t.pressed : t.notPressed);
+  if (el.getAttribute("aria-expanded")) parts.push(el.getAttribute("aria-expanded") === "true" ? t.expanded : t.collapsed);
+  if ((el as HTMLInputElement).required) parts.push(t.required);
+  if ((el as HTMLInputElement).disabled || el.getAttribute("aria-disabled") === "true") parts.push(t.unavailable);
   if (el instanceof HTMLInputElement && el.value && role !== "button") parts.push(el.value);
-  if (el.tagName === "TR" && el.hasAttribute("tabindex")) parts.push("(klikkbar rad, men ikkje annonsert som lenke eller knapp)");
+  if (el.tagName === "TR" && el.hasAttribute("tabindex")) parts.push(t.clickableRow);
   return { text: parts.join(", "), problem: !name || el.tagName === "TR" };
 }
 
@@ -369,19 +288,19 @@ function applyScreenReader() {
     "position:fixed;right:16px;bottom:16px;z-index:2147483647;width:min(380px,calc(100vw - 32px));max-height:42vh;display:flex;flex-direction:column;background:#1b1b1b;color:#f3efe4;border-radius:12px;font:13px/1.45 system-ui;box-shadow:0 8px 30px rgb(0 0 0 / .3);overflow:hidden";
   panel.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid #333">
-      <strong style="font-weight:600">Skjermlesar (simulert)</strong>
-      <button type="button" tabindex="-1" style="font:inherit;color:#1b1b1b;background:#ffb700;border:0;border-radius:99px;padding:3px 10px;cursor:pointer">Lyd: på</button>
+      <strong style="font-weight:600">Screen reader (simulated)</strong>
+      <button type="button" tabindex="-1" style="font:inherit;color:#1b1b1b;background:#ffb700;border:0;border-radius:99px;padding:3px 10px;cursor:pointer">Sound: on</button>
     </div>
     <ul style="margin:0;padding:8px 14px 10px;list-style:none;overflow:auto;display:flex;flex-direction:column-reverse;gap:4px"></ul>
-    <div style="padding:8px 14px;border-top:1px solid #333;color:#a9a49a;font-size:12px">Bruk Tab og Shift+Tab. Test òg med VoiceOver (⌘F5) eller NVDA.</div>`;
+    <div style="padding:8px 14px;border-top:1px solid #333;color:#a9a49a;font-size:12px">Use Tab and Shift+Tab. Test with VoiceOver (⌘F5) or NVDA too.</div>`;
   document.body.appendChild(panel);
   const log = panel.querySelector("ul")!;
   const toggle = panel.querySelector("button")!;
   let speaking = "speechSynthesis" in window;
-  toggle.textContent = speaking ? "Lyd: på" : "Lyd: ikkje støtta";
+  toggle.textContent = speaking ? "Sound: on" : "Sound: not supported";
   toggle.addEventListener("click", () => {
     speaking = !speaking && "speechSynthesis" in window;
-    toggle.textContent = speaking ? "Lyd: på" : "Lyd: av";
+    toggle.textContent = speaking ? "Sound: on" : "Sound: off";
     if (!speaking) {
       speechSynthesis.cancel();
       setStatus(null);
@@ -405,23 +324,23 @@ function applyScreenReader() {
   let watchdog = 0;
   const voice = () => {
     const voices = speechSynthesis.getVoices();
-    return voices.find((v) => /^(nb|no|nn)\b/i.test(v.lang)) ?? voices.find((v) => v.default) ?? null;
+    return voices.find((v) => speech().voice.test(v.lang)) ?? voices.find((v) => v.default) ?? null;
   };
   const speak = (text: string) => {
     if (!speaking || !text) return;
     if (!activated()) {
       waiting = text;
-      setStatus("Trykk ein tast (til dømes Tab) for å slå på lyden.");
+      setStatus("Press a key (Tab, say) to turn the sound on.");
       return;
     }
     speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const v = voice();
     if (v) utterance.voice = v;
-    utterance.lang = v?.lang ?? "nb-NO";
+    utterance.lang = v?.lang ?? speech().lang;
     clearTimeout(watchdog);
     watchdog = window.setTimeout(() => {
-      setStatus("Talesyntesen i Chrome svarar ikkje. Lukk Chrome heilt (⌘Q) og opne han igjen.");
+      setStatus("The browser's speech isn't responding. Quit the browser completely (⌘Q) and open it again.");
       speechSynthesis.cancel();
     }, 2500);
     utterance.onstart = () => {
@@ -430,7 +349,7 @@ function applyScreenReader() {
     };
     utterance.onerror = (event) => {
       clearTimeout(watchdog);
-      if (event.error !== "interrupted" && event.error !== "canceled") setStatus(`Ingen lyd: nettlesaren svarte «${event.error}».`);
+      if (event.error !== "interrupted" && event.error !== "canceled") setStatus(`No sound: the browser answered "${event.error}".`);
     };
     speechSynthesis.speak(utterance);
   };
@@ -447,7 +366,7 @@ function applyScreenReader() {
 
   const say = (text: string, kind: "focus" | "live" | "problem") => {
     const item = document.createElement("li");
-    item.textContent = kind === "live" ? `🔔 ${text}` : kind === "problem" ? `⚠️ ${text || "Element utan namn"}` : text;
+    item.textContent = kind === "live" ? `🔔 ${text}` : kind === "problem" ? `⚠️ ${text || "Element with no name"}` : text;
     if (kind === "problem") item.style.color = "#ffb700";
     log.prepend(item);
     while (log.children.length > 40) log.lastElementChild?.remove();
@@ -478,7 +397,7 @@ function applyScreenReader() {
     }
   });
   observer.observe(document.body, { subtree: true, childList: true, characterData: true });
-  say(`${document.title}. Trykk Tab for å byrje.`, "focus");
+  say(speech().start(document.title), "focus");
 
   cleanups.push(() => {
     observer.disconnect();
@@ -488,24 +407,16 @@ function applyScreenReader() {
 }
 
 /** A small label in the corner, so a demo audience can see which needs are simulated. */
-function showIndicator(a: Accessibility, zoom: number) {
-  const needs = describeNeeds(a);
-  if (needs.length === 0) return;
+function showIndicator(labels: string[], zoom: number) {
+  if (labels.length === 0) return;
   const badge = document.createElement("div");
   badge.setAttribute(OWN, "");
   badge.setAttribute("aria-hidden", "true");
   badge.style.cssText =
-    `position:fixed;left:16px;bottom:16px;z-index:2147483647;max-width:calc(${100 * zoom}vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#1b1b1b;color:#f3efe4;border-radius:12px;font:500 12px/1.3 system-ui;pointer-events:none`;
-  const suffix: Record<NeedMode, string> = { page: "", emulated: " · emulert", extension: " · utviding", missing: " · krev utviding" };
+    `position:fixed;left:16px;bottom:16px;z-index:2147483647;max-width:calc(${100 * zoom}vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#1c1d21;color:#ecedef;border-radius:12px;font:500 12px/1.3 system-ui;pointer-events:none`;
   badge.innerHTML =
-    `<span style="background:#ffb700;color:#1b1b1b;border-radius:99px;padding:2px 8px">UU</span>` +
-    needs
-      .map((n) => {
-        const border = n.mode === "missing" ? "1px dashed #a9a49a" : "1px solid #555";
-        const color = n.mode === "missing" ? "#a9a49a" : "inherit";
-        return `<span style="border:${border};color:${color};border-radius:99px;padding:1px 8px">${n.label}${suffix[n.mode]}</span>`;
-      })
-      .join("");
+    `<span style="background:#8ab4ff;color:#1c1d21;border-radius:99px;padding:2px 8px">A11y</span>` +
+    labels.map((label) => `<span style="border:1px solid #363940;border-radius:99px;padding:1px 8px">${label}</span>`).join("");
   document.body.appendChild(badge);
   cleanups.push(() => badge.remove());
 }

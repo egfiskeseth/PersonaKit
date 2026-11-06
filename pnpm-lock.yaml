@@ -33,15 +33,9 @@ importers:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@persona-kit/cli':
+      '@kraftlauget/persona-devtools':
         specifier: workspace:*
-        version: link:../../packages/cli
-      '@persona-kit/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@persona-kit/react':
-        specifier: workspace:*
-        version: link:../../packages/react
+        version: link:../../packages/persona-devtools
       '@types/express':
         specifier: ^5.0.3
         version: 5.0.6
@@ -61,21 +55,17 @@ importers:
         specifier: ^6.3.5
         version: 6.4.5(@types/node@22.20.5)(tsx@4.23.15)
 
-  packages/cli: {}
-
-  packages/core: {}
-
-  packages/react:
+  packages/persona-devtools:
     devDependencies:
-      '@persona-kit/core':
-        specifier: workspace:*
-        version: link:../core
       '@types/react':
         specifier: ^19.1.8
         version: 19.3.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
+      vite:
+        specifier: ^6.3.5
+        version: 6.4.5(@types/node@22.20.5)(tsx@4.23.15)
 
 packages:
 

@@ -1,4 +1,5 @@
-import type { AnyTemplate, ParamSchema, ParamSpec, ParamValue, Persona } from "./types";
+import { compactNeeds, parseNeeds } from "./a11y/needs";
+import type { AnyTemplate, ParamSchema, ParamSpec, ParamValue, Persona, RoleSpec } from "./types";
 
 const PERSONA_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
@@ -61,6 +62,7 @@ function optionalText(input: Record<string, unknown>, key: string, max: number):
 export function validatePersona(
   input: unknown,
   templates: Record<string, AnyTemplate>,
+  roles: Record<string, RoleSpec> = {},
 ): Result<Persona> {
   if (typeof input !== "object" || input === null) return { ok: false, error: "Send a persona object." };
   const raw = input as Record<string, unknown>;
@@ -105,6 +107,20 @@ export function validatePersona(
     params[key] = result.value;
   }
   if (Object.keys(params).length > 0) persona.params = params;
+
+  if (raw.role !== undefined && raw.role !== null && raw.role !== "") {
+    const roleIds = Object.keys(roles);
+    if (typeof raw.role !== "string" || (roleIds.length > 0 && !Object.hasOwn(roles, raw.role))) {
+      return { ok: false, error: roleIds.length ? `role must be one of ${roleIds.join(", ")}.` : "role must be text." };
+    }
+    persona.role = raw.role;
+  }
+
+  if (raw.accessibility !== undefined && raw.accessibility !== null) {
+    if (typeof raw.accessibility !== "object") return { ok: false, error: "accessibility must be an object." };
+    const needs = compactNeeds(parseNeeds(raw.accessibility));
+    if (Object.keys(needs).length > 0) persona.accessibility = needs;
+  }
 
   return { ok: true, value: persona };
 }
