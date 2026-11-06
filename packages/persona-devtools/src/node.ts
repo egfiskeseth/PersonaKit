@@ -1,14 +1,19 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PersonaDevtools } from "./handler";
 import type { Persona, PersonaStore } from "./types";
 
 /**
  * Personas kept in a JSON file in the repo, so the editor's changes go through code review
  * and the whole team shares them. The file holds `{ "personas": [...] }`.
+ *
+ * Pass `new URL("./personas.json", import.meta.url)` to put it beside the config file; a
+ * relative string is resolved from the working directory.
  */
-export function fileStore(path: string): PersonaStore {
+export function fileStore(location: string | URL): PersonaStore {
+  const path = location instanceof URL ? fileURLToPath(location) : location;
   return {
     async load() {
       let text: string;

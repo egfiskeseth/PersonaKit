@@ -1,50 +1,67 @@
 ---
-name: setup-persona-devtools
-description: Add persona-devtools to a project, so developers sign in locally as ready-made test personas and change their state from a palette. Use when asked to set up personas, test accounts, seeded dev logins or a dev palette in a web project. Skip projects with no user accounts.
+name: persona-devtools
+description: Set up or change @kraftlauget/persona-devtools in a project, so developers switch between test personas (roles, permissions, seeded data, accessibility needs) from a widget in their own app during development. Use when asked to set up persona devtools, test personas, seeded dev logins, a persona switcher or accessibility personas.
 ---
 
-# Set up persona-devtools
+# Set up Persona DevTools
 
-The goal is one URL, `/api/persona-devtools/sign-in?as=<persona>`, that signs a developer in to a seeded local account, plus the palette on every screen. The [README](../../README.md) is the reference for every option; this is the order of work.
+The goal: the developer starts the app and sees the Persona DevTools tab on the right edge. They switch personas from the widget (or with the backtick key), and the app shows that persona at once, with no reload and no logging out. This works in development only. [recipes.md](recipes.md) has a section for each auth library and data-fetching setup.
+
+Work in this order. Don't skip the proof at the end.
 
 ## 1. Read the project before writing anything
 
-Find and read:
+`persona-devtools init` has usually run already. It wrote `persona-devtools.config.ts`, `personas.json` with `TODO(persona-devtools)` comments, and this file. Find and read:
 
-- **Auth.** How a user is created, how a session is made and stored, and how the server reads the session from a request. Look for the login or signup route, a session or auth library (Better Auth, Auth.js, Lucia, Supabase, Clerk, Passport, iron-session) and its cookie name.
-- **Data.** The ORM or query layer and the two or three tables a user owns that make the app look lived in.
-- **Server.** Express, Hono, Fastify, Next.js App Router, Remix or something else, and where routes are registered.
-- **Client.** The React root, and how the app refreshes data (TanStack Query, SWR, a store, or reloads).
+- **Auth.** How a user is created, how a session is made and stored, and how the server reads it: the login route, the auth library and its session cookie or token. No login at all means **frontend-only mode** (step 2b).
+- **Users and roles.** The user model, where roles or permissions live (a column, a claims object, an org membership), and the role names the app really uses.
+- **Data.** The two or three tables or stores a user owns that make the app look lived in.
+- **Client.** The root component; how the app learns who is signed in (a `/me` call, a session hook, a store); how it refetches (TanStack Query, SWR, Apollo, Redux, a store, or reloads).
+- **Dev server.** Vite, Next.js, or a separate Node server.
 
-If the project has no user accounts, stop and say so: persona-devtools has nothing to sign in to.
+## 2a. With a backend: write the auth adapter
 
-## 2. Write the adapter
+In `persona-devtools.config.ts`, add `auth`. Each persona becomes a real user, so the app's own backend enforces its real rules:
 
-Create `personas.config.ts` beside the server code, with `auth`, `templates`, `commands` and `store: fileStore(...)` (see the README's "Configure it").
+- `ensureUser(persona)`: find the persona's user by a stable key (`<persona.id>@personas.local`), or create it the way the app's signup does, already verified. Give it the persona's `role` in the app's own terms. Return `created: true` only when it was created.
+- `signIn(userId)`: create a real session with the app's auth library and return its `Set-Cookie` header. Use the library's own function. Never hand-craft a session cookie the library would issue.
+- `currentUser(request)`: read the session the same way the app's middleware does.
+- `resetUser(userId)`: delete what the user owns, never the user itself.
 
-- `ensureUser`: key the account on the persona id, for example `<id>@personas.local`, and create it the way the app's own signup does, already verified, so no email stands in the way. Return `created: true` only on creation.
-- `signIn`: create a real session through the app's auth library and return its `Set-Cookie`. Never fake the cookie format by hand when the library has a function for it.
-- `currentUser`: read the session the same way the app's own middleware does.
-- `resetUser`: delete what the user owns, but never the user row itself.
+Hosted auth (Clerk, Firebase, Auth0) can't be signed in with a server cookie. See "Hosted auth" in recipes.md.
 
-Write two templates: an empty account, and a typical one with params for the two or three counts that change how screens look. Keep seeds deterministic: derive everything from the index and today's date, never from chance.
+## 2b. Without a backend: frontend-only mode
 
-Add one or two commands for states that are slow to reach by hand, such as "make N items due" or "finish onboarding".
+Leave `auth` out. The persona then exists only in the browser. The app reads it with `usePersona()` and decides what it means: which role, which mock data. Put that mapping in one file (for example `src/persona.ts`), not spread across components. Say plainly in the code that this is a simulation, not a security control.
 
-## 3. Mount it and add the palette
+## 3. Roles, templates and personas
 
-Mount the routes before the app's own routes (README "Mount the routes"). Add the palette behind `import.meta.env.DEV`, or the framework's equivalent, with `lazy`, and pass `onCommandDone` that refreshes the app's data layer.
+- `roles`: the app's real role ids, with a `label` and optionally a `color` and `description`. Persona DevTools shows roles; it doesn't enforce them.
+- `templates`: one per kind of starting data worth testing (empty, typical, heavy). `params` become fields in the widget's editor. Seeds must be deterministic: derive everything from the index and today's date, never from chance.
+- `personas.json`: three to six personas that differ in ways the screens show: a new user, a typical one, an admin, a guest. Add accessibility personas with an `accessibility` object: `vision`, `textSize`, `zoom`, `textSpacing`, `keyboardOnly`, `targetSize`, `screenReader`, `reducedMotion`.
+- `commands` (optional): one or two state changes that are slow to reach by hand, such as "make 3 invoices overdue".
 
-Write `personas.json` with three personas: `fresh` (empty), a typical one, and a heavy one.
+## 4. Wire it in
 
-## 4. Prove it
+- **Vite:** `plugins: [react(), personaDevtools()]` from `@kraftlauget/persona-devtools/vite`.
+- **Next.js (App Router):** `app/api/persona-devtools/[...path]/route.ts`:
+  ```ts
+  import { createPersonaDevtools } from "@kraftlauget/persona-devtools";
+  import config from "@/persona-devtools.config";
+  const kit = createPersonaDevtools(config);
+  export const GET = kit.fetch, POST = kit.fetch, PUT = kit.fetch, DELETE = kit.fetch;
+  ```
+- **Express or another Node server:** `app.use(nodeMiddleware(createPersonaDevtools(config)))` before the app's routes.
+- **The widget:** render `<PersonaDevtools />` once, near the root, from `@kraftlauget/persona-devtools/react`. Pass `onSwitch` so the app refetches who is signed in without a reload. recipes.md has the call for each data library. Components that read `usePersona()` re-render by themselves. With neither, the widget reloads the page, which always works.
 
-Start the app, then:
+You don't need `import.meta.env.DEV` around the widget: production builds resolve `/react` to a stub that renders nothing.
 
-1. `persona-devtools personas --url <origin>` lists the three personas.
-2. Open `<origin>/api/persona-devtools/sign-in?as=<typical>` and confirm the app shows that persona's data.
-3. Press backtick, run a command, and confirm the screen updates.
-4. Request `/api/persona-devtools/personas` with `Host: example.com` and confirm a 404.
-5. Run the project's own tests and build, and confirm the production bundle doesn't contain `persona-devtools`.
+## 5. Prove it works
 
-Report what each step showed. Don't claim a step you didn't run.
+Run each step and report what it showed. Never claim a step you didn't run.
+
+1. Start the dev server. `npx persona-devtools personas --url <origin>` lists the personas.
+2. Open the app, press backtick, switch to two different personas. The screen changes without a reload. With an auth adapter, the app's own `/me` (or equivalent) answers as the new user.
+3. Request `<origin>/api/persona-devtools/personas` with `Host: example.com`. It must answer 404.
+4. Build for production and run `npx persona-devtools check <build dir>`. It must say OK.
+5. Run the project's own tests and typecheck.

@@ -18,7 +18,7 @@
     }
   },
   "bin": { "persona-devtools": "./dist/cli.js" },
-  "files": ["dist", "skills", "templates"],
+  "files": ["dist", "skills"],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p ."

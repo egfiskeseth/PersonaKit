@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
+import { check } from "./check";
+import { init } from "./init";
 
-const HELP = `persona-devtools: drive a local app's personas from a terminal.
+const HELP = `persona-devtools: test personas in your own app, while you develop.
 
-Usage
+Set up
+  persona-devtools init [--force]               config, starter personas and the setup guide for AI assistants
+  persona-devtools check [dir]                  fail if the widget is in a production build (default dir: dist)
+
+Drive a running app
   persona-devtools personas                      what each persona starts with
   persona-devtools url <persona> [path]          the sign-in URL for a persona and a screen
   persona-devtools open <persona> [path]         the same, opened in the default browser
@@ -29,6 +35,7 @@ const { values, positionals } = parseArgs({
     url: { type: "string" },
     base: { type: "string" },
     reset: { type: "boolean" },
+    force: { type: "boolean" },
     help: { type: "boolean", short: "h" },
   },
 });
@@ -129,6 +136,12 @@ async function main() {
   }
 
   switch (command) {
+    case "init":
+      await init({ force: values.force === true });
+      return;
+    case "check":
+      process.exitCode = await check(rest[0]);
+      return;
     case "personas": {
       const { personas } = await call<{ personas: PersonaRow[] }>("GET", "/personas");
       if (personas.length === 0) return console.log("No personas yet. Add one from the palette, or to the store file.");
