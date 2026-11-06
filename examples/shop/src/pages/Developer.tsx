@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Denied } from "../components";
-import { PERMISSIONS, ROLE_LABELS, ROLES, describe, usePersona, type Permissions } from "../persona";
+import { usePersona as usePersonaDevtools } from "@kraftlauget/persona-devtools/react";
+import { PERMISSIONS, ROLE_LABELS, ROLES, permissionList, usePersona, type Permissions } from "../persona";
 import { Link } from "../router";
-import { removeCustomer, resetDemoData, setSettings, useShop } from "../store";
+import { discountFor, removeCustomer, resetDemoData, setSettings, useShop } from "../store";
 
 const PERMISSION_LABELS: Record<keyof Permissions, string> = {
   addToCart: "Handlekorg og kasse",
@@ -17,6 +18,7 @@ const PERMISSION_LABELS: Record<keyof Permissions, string> = {
 /** Developer tools: only the developer role gets here. */
 export function DeveloperPage() {
   const { persona, can } = usePersona();
+  const devtools = usePersonaDevtools();
   const { customers, orders, settings, discounts } = useShop();
   const [confirm, setConfirm] = useState<string | null>(null);
 
@@ -42,8 +44,19 @@ export function DeveloperPage() {
       <div className="dev-grid">
         <section className="dev-card">
           <h2>Aktiv persona</h2>
-          <p className="muted small">Det same som utvidinga får i <code>persona-kit:active</code>.</p>
-          <pre className="code">{JSON.stringify(describe(persona), null, 2)}</pre>
+          <p className="muted small">
+            Frå <code>usePersona()</code> i Persona DevTools, og korleis butikken tolkar han.
+          </p>
+          <pre className="code">
+            {JSON.stringify(
+              {
+                devtools: devtools.persona && { id: devtools.persona.id, role: devtools.persona.role, params: devtools.persona.params, accessibility: devtools.persona.accessibility },
+                shop: { ...persona, discountPercentage: discountFor(persona), permissions: permissionList(persona.role) },
+              },
+              null,
+              2,
+            )}
+          </pre>
         </section>
 
         <section className="dev-card">
@@ -130,10 +143,11 @@ export function DeveloperPage() {
       </section>
 
       <section className="dev-card">
-        <h2>Byte av persona frå utvidinga</h2>
-        <pre className="code">{`window.postMessage({ type: "persona-kit:set", persona: "amanda" }, "*")
-window.postMessage({ type: "persona-kit:set", persona: { name: "Kim", role: "family", discountPercentage: 20 } }, "*")
-window.postMessage({ type: "persona-kit:get" }, "*")   // svarar med persona-kit:active`}</pre>
+        <h2>Byte av persona frå konsollen</h2>
+        <pre className="code">{`await personaDevtools.switch("amanda")
+personaDevtools.accessibility({ vision: "grayscale" })   // på toppen av personaen
+personaDevtools.accessibility(null)                      // tilbake til personaen sine eigne
+personaDevtools.get()`}</pre>
       </section>
     </div>
   );

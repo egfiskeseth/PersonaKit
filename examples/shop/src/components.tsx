@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { STATUS_KEYS, formatPrice, type OrderStatus } from "./data";
 import { ROLE_LABELS, usePersona, type ShopPersona } from "./persona";
 import { LOGO, MARK } from "./ProductArt";
@@ -135,36 +135,6 @@ function AccountChip({ persona }: { persona: ShopPersona }) {
         <span className="account-name">{persona.name}</span>
         <span className="account-role">{ROLE_LABELS[persona.role]}</span>
       </div>
-    </div>
-  );
-}
-
-/** Announces a persona change, so the switch is obvious during a demo. The app never switches persona itself. */
-export function PersonaToast() {
-  const { persona, ready } = usePersona();
-  const previous = useRef<string | null>(null);
-  const [shown, setShown] = useState<ShopPersona | null>(null);
-
-  useEffect(() => {
-    if (!ready) return;
-    const key = `${persona.id}:${persona.role}:${persona.experience}:${persona.customerId}:${persona.discountOverride}`;
-    if (previous.current !== null && previous.current !== key) setShown(persona);
-    previous.current = key;
-  }, [persona, ready]);
-
-  useEffect(() => {
-    if (!shown) return;
-    const timer = setTimeout(() => setShown(null), 2800);
-    return () => clearTimeout(timer);
-  }, [shown]);
-
-  if (!shown) return null;
-  return (
-    <div className="toast" role="status" key={shown.id + shown.role}>
-      <Avatar persona={shown} size={28} />
-      <span>
-        No ser du butikken som <strong>{shown.name}</strong> · {ROLE_LABELS[shown.role]}
-      </span>
     </div>
   );
 }

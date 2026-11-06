@@ -13,7 +13,7 @@ import {
   type Product,
   type Swatch,
 } from "./data";
-import { DEFAULT_DISCOUNTS, setDiscountSource, type Role, type ShopPersona } from "./persona";
+import { DEFAULT_DISCOUNTS, type Role, type ShopPersona } from "./persona";
 
 export interface ShopSettings {
   freeShippingFrom: number;
@@ -54,9 +54,8 @@ function update(next: Partial<ShopState>) {
 
 /** The discount a persona gets right now, in percent. */
 export function discountFor(persona: ShopPersona): number {
-  return persona.discountOverride ?? state.discounts[persona.role] ?? 0;
+  return state.discounts[persona.role] ?? 0;
 }
-setDiscountSource(discountFor);
 
 export function shippingFor(subtotal: number): number {
   const { freeShippingFrom, shipping } = state.settings;

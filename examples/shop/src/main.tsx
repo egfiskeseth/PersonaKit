@@ -1,6 +1,7 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode } from "react";
+import { PersonaDevtools } from "@kraftlauget/persona-devtools/react";
 import { createRoot } from "react-dom/client";
-import { Header, PersonaToast } from "./components";
+import { Header } from "./components";
 import { AdminPage } from "./pages/Admin";
 import { CartPage } from "./pages/Cart";
 import { DeveloperPage } from "./pages/Developer";
@@ -9,14 +10,9 @@ import { OrderDetailPage, OrdersPage } from "./pages/Orders";
 import { ProductPage } from "./pages/Product";
 import { ProfilePage } from "./pages/Profile";
 import { MARK } from "./ProductArt";
-import { refreshFromSession, startPersonaBridge, usePersona } from "./persona";
+import { usePersona } from "./persona";
 import { Link, useLocation } from "./router";
 import "./styles.css";
-
-// Loaded only in development, so the palette never reaches a production bundle.
-const PersonaPalette = import.meta.env.DEV
-  ? lazy(() => import("@persona-kit/react").then((m) => ({ default: m.PersonaPalette })))
-  : null;
 
 function Page() {
   const { pathname } = useLocation();
@@ -43,7 +39,7 @@ function App() {
     <>
       <Header />
       {/* Keyed on the persona, so a switch re-renders the page with a short fade and fresh local state. */}
-      <main className="main" key={`${persona.id}:${persona.role}:${persona.discountOverride}`}>
+      <main className="main" key={`${persona.id}:${persona.role}`}>
         {ready ? <Page /> : <div className="loading" aria-busy="true" />}
       </main>
       <footer className="footer">
@@ -55,17 +51,12 @@ function App() {
           </div>
         </div>
       </footer>
-      <PersonaToast />
-      {PersonaPalette && (
-        <Suspense fallback={null}>
-          <PersonaPalette onCommandDone={refreshFromSession} />
-        </Suspense>
-      )}
+      {/* Persona DevTools: the tab on the right edge, or press backtick. In production builds this renders nothing. */}
+      <PersonaDevtools />
     </>
   );
 }
 
-startPersonaBridge();
 
 const root = document.getElementById("root");
 if (root) {
