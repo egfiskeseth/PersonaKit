@@ -9,6 +9,8 @@ function setup(overrides: Partial<PersonaDevtoolsConfig> = {}) {
 
   const config: PersonaDevtoolsConfig = {
     enabled: true,
+    // Most tests are about the project's own personas; the built-in ones have their own tests.
+    accessibilityPersonas: false,
     store: memoryStore([
       { id: "fresh", name: "Fresh", template: "empty" },
       { id: "busy", name: "Kari", template: "items", params: { items: 7 } },
@@ -359,5 +361,39 @@ describe("roles and accessibility on personas", () => {
     const response = await kit.fetch(new Request(`${BASE}/personas/x`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ persona, create: true }) }));
     expect(response.status).toBe(400);
     expect(((await response.json()) as { error: string }).error).toContain("admin, guest");
+  });
+});
+
+describe("built-in accessibility personas", () => {
+  it("lists them after the project's own, in its first template and guest role", async () => {
+    const { kit } = setup({ accessibilityPersonas: true, roles: { admin: { label: "Admin" }, guest: { label: "Guest" } } });
+    const { personas } = (await (await kit.fetch(new Request(`${BASE}/personas`))).json()) as {
+      personas: { id: string; template: string; role?: string; builtIn?: boolean; accessibility?: Record<string, unknown> }[];
+    };
+    expect(personas.slice(0, 2).map((p) => p.id)).toEqual(["fresh", "busy"]);
+    const mona = personas.find((p) => p.id === "mona");
+    expect(mona).toMatchObject({ template: "empty", role: "guest", builtIn: true, accessibility: { vision: "grayscale" } });
+    expect(personas.filter((p) => p.builtIn).length).toBe(12);
+  });
+
+  it("can be switched to", async () => {
+    const { kit } = setup({ auth: undefined, accessibilityPersonas: true });
+    const response = await kit.fetch(post("/session", "", { persona: "sigurd" }));
+    expect(((await response.json()) as { persona: { accessibility: unknown } }).persona.accessibility).toEqual({ screenReader: true, keyboardOnly: true });
+  });
+
+  it("gives way to a project persona with the same id", async () => {
+    const { kit } = setup({ accessibilityPersonas: true, store: memoryStore([{ id: "mona", name: "Our Mona", template: "empty" }]) });
+    const { personas } = (await (await kit.fetch(new Request(`${BASE}/personas`))).json()) as { personas: { id: string; name: string }[] };
+    expect(personas.filter((p) => p.id === "mona").map((p) => p.name)).toEqual(["Our Mona"]);
+  });
+
+  it("can be turned off, and can't be deleted", async () => {
+    const off = setup({ accessibilityPersonas: false });
+    const { personas } = (await (await off.kit.fetch(new Request(`${BASE}/personas`))).json()) as { personas: unknown[] };
+    expect(personas.length).toBe(2);
+    const { kit } = setup({ accessibilityPersonas: true });
+    const response = await kit.fetch(new Request(`${BASE}/personas/mona`, { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" }));
+    expect(response.status).toBe(409);
   });
 });

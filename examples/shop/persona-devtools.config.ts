@@ -1,5 +1,5 @@
-import { defineConfig, defineTemplate } from "@kraftlauget/persona-devtools";
-import { fileStore } from "@kraftlauget/persona-devtools/node";
+import { defineConfig, defineTemplate } from "persona-devtools";
+import { fileStore } from "persona-devtools/node";
 import { CUSTOMER_IDS } from "./src/data";
 
 /**

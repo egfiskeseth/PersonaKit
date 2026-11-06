@@ -735,7 +735,8 @@ function PersonaEditor({
     try {
       const next = toPersona();
       await client.savePersona(next, {
-        create: isNew,
+        // A built-in persona isn't in the store yet: saving creates the project's own copy.
+        create: isNew || persona?.builtIn === true,
         renameFrom: !isNew && persona.id !== next.id ? persona.id : undefined,
       });
       if (thenSignIn) onSignIn(next);
@@ -925,11 +926,14 @@ function PersonaEditor({
             )}
             <span className="pd-hint">Simulations for finding problems. Test with a real screen reader and real users too.</span>
           </fieldset>
+          {persona?.builtIn && (
+            <p className="pd-note">Built in. Saving stores your version in this project's personas, where it replaces the built-in one.</p>
+          )}
           {!isNew && <p className="pd-hint">Saving changes the persona's starting data. The account keeps what it has until it is reseeded.</p>}
         </div>
       </form>
       <div className="pd-actions">
-        {!isNew && (
+        {!isNew && !persona.builtIn && (
           <button type="button" className="pd-button pd-button-danger pd-actions-start" disabled={busy} onClick={() => void remove()}>
             {confirmDelete ? "Press again to delete" : "Delete"}
           </button>

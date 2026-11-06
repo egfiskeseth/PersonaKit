@@ -1,6 +1,9 @@
-# Publishes @kraftlauget/persona-devtools to GitHub Packages when a version tag is pushed:
+# Publishes persona-devtools to npm when a version tag is pushed:
 #   1. bump "version" in packages/persona-devtools/package.json and commit
 #   2. git tag v0.2.0 && git push --tags
+#
+# Needs an npm automation token in the repository secret NPM_TOKEN, or npm "trusted publishing"
+# configured for this repository and workflow on npmjs.com (then the token isn't needed).
 name: Publish
 
 on:
@@ -9,7 +12,7 @@ on:
 
 permissions:
   contents: read
-  packages: write
+  id-token: write # provenance: npm shows which commit and workflow built each version
 
 jobs:
   publish:
@@ -21,8 +24,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          registry-url: https://npm.pkg.github.com
-          scope: "@kraftlauget"
+          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - name: The tag matches the package version
         run: |
@@ -35,6 +37,7 @@ jobs:
       - run: pnpm test
       - name: The shop's production build has no widget
         run: pnpm --filter shop-example check
-      - run: pnpm --filter @kraftlauget/persona-devtools publish --no-git-checks
+      - run: npm publish
+        working-directory: packages/persona-devtools
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

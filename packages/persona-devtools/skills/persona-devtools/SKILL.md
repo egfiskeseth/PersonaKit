@@ -1,6 +1,6 @@
 ---
 name: persona-devtools
-description: Set up or change @kraftlauget/persona-devtools in a project, so developers switch between test personas (roles, permissions, seeded data, accessibility needs) from a widget in their own app during development. Use when asked to set up persona devtools, test personas, seeded dev logins, a persona switcher or accessibility personas.
+description: Set up or change persona-devtools in a project, so developers switch between test personas (roles, permissions, seeded data, accessibility needs) from a widget in their own app during development. Use when asked to set up persona devtools, test personas, seeded dev logins, a persona switcher or accessibility personas.
 ---
 
 # Set up Persona DevTools
@@ -43,16 +43,16 @@ Leave `auth` out. The persona then exists only in the browser. The app reads it 
 
 ## 4. Wire it in
 
-- **Vite:** `plugins: [react(), personaDevtools()]` from `@kraftlauget/persona-devtools/vite`.
+- **Vite:** `plugins: [react(), personaDevtools()]` from `persona-devtools/vite`.
 - **Next.js (App Router):** `app/api/persona-devtools/[...path]/route.ts`:
   ```ts
-  import { createPersonaDevtools } from "@kraftlauget/persona-devtools";
+  import { createPersonaDevtools } from "persona-devtools";
   import config from "@/persona-devtools.config";
   const kit = createPersonaDevtools(config);
   export const GET = kit.fetch, POST = kit.fetch, PUT = kit.fetch, DELETE = kit.fetch;
   ```
 - **Express or another Node server:** `app.use(nodeMiddleware(createPersonaDevtools(config)))` before the app's routes.
-- **The widget:** render `<PersonaDevtools />` once, near the root, from `@kraftlauget/persona-devtools/react`. Pass `onSwitch` so the app refetches who is signed in without a reload. recipes.md has the call for each data library. Components that read `usePersona()` re-render by themselves. With neither, the widget reloads the page, which always works.
+- **The widget:** render `<PersonaDevtools />` once, near the root, from `persona-devtools/react`. Pass `onSwitch` so the app refetches who is signed in without a reload. recipes.md has the call for each data library. Components that read `usePersona()` re-render by themselves. With neither, the widget reloads the page, which always works.
 
 You don't need `import.meta.env.DEV` around the widget: production builds resolve `/react` to a stub that renders nothing.
 

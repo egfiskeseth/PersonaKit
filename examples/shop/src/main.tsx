@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { PersonaDevtools } from "@kraftlauget/persona-devtools/react";
+import { PersonaDevtools } from "persona-devtools/react";
 import { createRoot } from "react-dom/client";
 import { Header } from "./components";
 import { AdminPage } from "./pages/Admin";

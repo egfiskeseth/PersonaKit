@@ -3,7 +3,7 @@
 Switch between test personas inside your own app while you develop. A widget in the corner of every screen lets you become an admin, a new user, a guest or a screen-reader user in one keystroke, without logging out and usually without a reload.
 
 ```bash
-npm install -D @kraftlauget/persona-devtools
+npm install -D persona-devtools
 npx persona-devtools init
 # then ask Claude Code: "set up persona devtools"
 ```
@@ -27,26 +27,12 @@ It works in development only: production builds get an empty widget, and the ser
 
 | Entry | Contents |
 |---|---|
-| `@kraftlauget/persona-devtools` | `defineConfig`, `defineTemplate`, `createPersonaDevtools` (a `Request → Response` handler for any server), types |
+| `persona-devtools` | `defineConfig`, `defineTemplate`, `createPersonaDevtools` (a `Request → Response` handler for any server), types |
 | `…/vite` | `personaDevtools()`, a Vite plugin |
 | `…/node` | `nodeMiddleware` for Express and Connect, and `fileStore` |
 | `…/react` | `<PersonaDevtools />`, `usePersona()`, `switchPersona()`, `setAccessibility()` |
 | `…/a11y` | The accessibility layer on its own |
 | `persona-devtools` (bin) | `init`, `check`, and `open`, `run`, `state` for scripts |
-
-## Install from GitHub Packages
-
-The package is private to the `kraftlauget` organisation. Add an `.npmrc` to the project:
-
-```ini
-@kraftlauget:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-- **Locally:** set `GITHUB_TOKEN` to a classic personal access token with `read:packages`.
-- **In GitHub Actions:** give the workflow `permissions: packages: read`, and grant the repository access under the package's settings.
-
-Before the package is installed, run init by its full name: `npx @kraftlauget/persona-devtools init`.
 
 ## Set up
 
@@ -55,17 +41,17 @@ Before the package is installed, run init by its full name: `npx @kraftlauget/pe
 2. Writes `persona-devtools.config.ts` and `personas.json` with `TODO(persona-devtools)` comments.
 3. Copies the setup guide to `.claude/skills/persona-devtools/` and points `AGENTS.md` at it.
 
-It never overwrites a file without `--force`. Ask Claude Code (or another assistant) to "set up persona devtools", and it follows [the guide](packages/persona-devtools/skills/persona-devtools/SKILL.md) and its [recipes](packages/persona-devtools/skills/persona-devtools/recipes.md). Or wire it yourself:
+It never overwrites a file without `--force`. Ask Claude Code (or another assistant) to "set up persona devtools", and it follows the guide that init copied (`SKILL.md`, with `recipes.md` for each auth and data-fetching library). Or wire it yourself:
 
 ```ts
 // vite.config.ts
-import { personaDevtools } from "@kraftlauget/persona-devtools/vite";
+import { personaDevtools } from "persona-devtools/vite";
 export default defineConfig({ plugins: [react(), personaDevtools()] });
 ```
 
 ```tsx
 // the app's root component
-import { PersonaDevtools } from "@kraftlauget/persona-devtools/react";
+import { PersonaDevtools } from "persona-devtools/react";
 <PersonaDevtools onSwitch={() => queryClient.invalidateQueries()} />
 ```
 
@@ -76,8 +62,8 @@ import { PersonaDevtools } from "@kraftlauget/persona-devtools/react";
 
 ```ts
 // persona-devtools.config.ts
-import { defineConfig, defineTemplate } from "@kraftlauget/persona-devtools";
-import { fileStore } from "@kraftlauget/persona-devtools/node";
+import { defineConfig, defineTemplate } from "persona-devtools";
+import { fileStore } from "persona-devtools/node";
 
 export default defineConfig({
   store: fileStore(new URL("./personas.json", import.meta.url)),
@@ -96,7 +82,7 @@ export default defineConfig({
 });
 ```
 
-- **Leave `auth` out** for an app without a backend. The persona then lives only in the browser, and the app reads it with `usePersona()`. [examples/shop](examples/shop) works this way.
+- **Leave `auth` out** for an app without a backend. The persona then lives only in the browser, and the app reads it with `usePersona()`. The example shop in this package's repository works this way.
 - **Keep seeds deterministic:** the same persona should give the same data every time.
 
 ### After a switch
@@ -108,7 +94,25 @@ The widget signs in without leaving the page, then lets the app catch up:
 
 ## Accessibility personas
 
-Any persona can carry accessibility needs, set in the widget's editor or in `personas.json`:
+Every project gets twelve accessibility personas built in, listed as guests under "Accessibility":
+
+| Persona | Need |
+|---|---|
+| Mona | No colours (achromatopsia) |
+| Ravn, Pia, Tia | Colour blindness: green-blind, red-blind, blue-yellow-blind |
+| Grete | Cataract: blurred vision, low contrast |
+| Synnøve | Browser text size 200 % |
+| Leif | 400 % zoom (WCAG reflow) |
+| Sigurd | Blind: simulated screen reader and keyboard only |
+| Kari | Keyboard only |
+| Tor | Hand tremor: small click targets outlined |
+| Dina | Dyslexia: WCAG text spacing |
+| Mira | Reduced motion |
+
+- **They use the project's first template**, and the `guest` role when the config has one. Choose otherwise with `accessibilityPersonas: { template, role, group }`, or turn them off with `accessibilityPersonas: false`.
+- **A persona in `personas.json` with the same id replaces the built-in one.** Saving a built-in persona from the widget does that for you.
+
+Any persona can also carry its own accessibility needs, set in the widget's editor or in `personas.json`:
 
 ```json
 { "id": "sigurd", "name": "Sigurd", "template": "standard", "role": "guest",
@@ -160,14 +164,18 @@ pnpm typecheck
 pnpm dev           # builds the package, runs examples/shop on Vite
 ```
 
-[`examples/shop`](examples/shop) is Kraftlauget Shop, a merch store for demonstrating the package:
+`examples/shop` is Kraftlauget Shop, a merch store for demonstrating the package:
 - **Six role personas:** developer, administrator, staff with 30 % off, family with 15 % off, and two guests.
 - **Eleven accessibility personas.**
 - **No backend:** the Vite plugin serves the routes, and `src/persona.ts` maps the persona to the shop's roles and permissions.
 
-**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to GitHub Packages.
+**Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to npm with provenance. It needs an npm token in the `NPM_TOKEN` secret, or npm trusted publishing set up for the repository.
 
 Not covered yet:
 - A widget for frameworks other than React. The core, routes, CLI and accessibility layer don't depend on React.
 - Saving a hand-built account as a new persona.
 - Ready-made auth adapters (there are recipes).
+
+## Licence
+
+MIT © Elise Fiskeseth

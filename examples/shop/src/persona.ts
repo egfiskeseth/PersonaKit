@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { usePersona as usePersonaDevtools } from "@kraftlauget/persona-devtools/react";
-import type { PersonaSummary } from "@kraftlauget/persona-devtools";
+import { usePersona as usePersonaDevtools } from "persona-devtools/react";
+import type { PersonaSummary } from "persona-devtools";
 
 /**
  * What a persona means in this shop: its role, permissions and customer record. Persona

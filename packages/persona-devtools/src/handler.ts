@@ -7,6 +7,7 @@ import type {
   PersonaDevtoolsConfig,
   PersonaSummary,
 } from "./types";
+import { BUILT_IN_ACCESSIBILITY_PERSONAS } from "./a11y/personas";
 import { isSafePath, resolveParams, validatePersona } from "./validate";
 
 import { DEFAULT_BASE_PATH } from "./constants";
@@ -83,9 +84,29 @@ export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDev
     return template;
   }
 
-  function summarize(persona: Persona): PersonaSummary {
+  /** The built-in accessibility personas, in this project's template and guest role. */
+  function builtInPersonas(): Persona[] {
+    const option = config.accessibilityPersonas ?? true;
+    if (option === false) return [];
+    const settings = option === true ? {} : option;
+    const template = settings.template ?? Object.keys(templates)[0];
+    if (!template) return [];
+    const role = settings.role ?? (config.roles && Object.hasOwn(config.roles, "guest") ? "guest" : undefined);
+    return BUILT_IN_ACCESSIBILITY_PERSONAS.map((p) => ({ ...p, template, group: settings.group ?? "Accessibility", ...(role ? { role } : {}) }));
+  }
+  const builtInIds = new Set(BUILT_IN_ACCESSIBILITY_PERSONAS.map((p) => p.id));
+
+  /** The project's personas, then the built-in ones it hasn't replaced. */
+  async function allPersonas(): Promise<Persona[]> {
+    const stored = await store.load();
+    const ids = new Set(stored.map((p) => p.id));
+    return [...stored, ...builtInPersonas().filter((p) => !ids.has(p.id))];
+  }
+
+  function summarize(persona: Persona, builtIn = false): PersonaSummary {
     const template = templates[persona.template];
     return {
+      ...(builtIn ? { builtIn: true } : {}),
       ...persona,
       params: resolveParams(template?.params, persona.params),
       templateTitle: template?.title ?? `Missing template: ${persona.template}`,
@@ -184,7 +205,7 @@ export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDev
     }
     const userId = auth?.currentUser ? await auth.currentUser(request) : cookieUser;
     if (!userId || userId !== cookieUser) return { userId: userId ?? null, persona: null };
-    const persona = (await store.load()).find((p) => p.id === cookiePersona) ?? null;
+    const persona = (await allPersonas()).find((p) => p.id === cookiePersona) ?? null;
     return { userId, persona };
   }
 
@@ -213,7 +234,7 @@ export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDev
 
   async function findPersona(id: unknown): Promise<Persona> {
     if (typeof id !== "string" || !id) throw new HttpError(400, "Name a persona.");
-    const persona = (await store.load()).find((p) => p.id === id);
+    const persona = (await allPersonas()).find((p) => p.id === id);
     if (!persona) throw new HttpError(404, `No persona called ${id}.`);
     return persona;
   }
@@ -316,7 +337,12 @@ export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDev
     if (store.readonly) throw new HttpError(405, "This project's personas are read-only.");
     const personas = await store.load();
     const remaining = personas.filter((p) => p.id !== id);
-    if (remaining.length === personas.length) throw new HttpError(404, `No persona called ${id}.`);
+    if (remaining.length === personas.length) {
+      if (builtInIds.has(id) && builtInPersonas().length > 0) {
+        throw new HttpError(409, `${id} is a built-in accessibility persona. Set accessibilityPersonas: false in the config to hide them.`);
+      }
+      throw new HttpError(404, `No persona called ${id}.`);
+    }
     await store.save(remaining);
     return json({ deleted: id });
   }
@@ -331,7 +357,11 @@ export function createPersonaDevtools(config: PersonaDevtoolsConfig): PersonaDev
     if (segments[0] === "personas") {
       if (segments.length === 1 && method === "GET") {
         return json({
-          personas: (await store.load()).map(summarize),
+          personas: await (async () => {
+            const stored = await store.load();
+            const ids = new Set(stored.map((p) => p.id));
+            return [...stored.map((p) => summarize(p)), ...builtInPersonas().filter((p) => !ids.has(p.id)).map((p) => summarize(p, true))];
+          })(),
           templates: Object.entries(templates).map(([templateId, t]) => ({
             id: templateId,
             title: t.title,

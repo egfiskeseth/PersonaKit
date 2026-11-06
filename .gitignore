@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Copied from the repository root before publishing (prepack)
+packages/persona-devtools/README.md

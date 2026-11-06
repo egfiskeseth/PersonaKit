@@ -1,35 +1,72 @@
 {
-  "name": "@kraftlauget/persona-devtools",
+  "name": "persona-devtools",
   "version": "0.1.0",
   "description": "Switch between test personas in your own app while you develop: a widget, a persona editor, accessibility simulations, and sign-in through your app's own auth.",
+  "keywords": [
+    "personas",
+    "devtools",
+    "testing",
+    "accessibility",
+    "a11y",
+    "react",
+    "vite",
+    "dev-tools",
+    "test-users",
+    "roles"
+  ],
+  "license": "MIT",
+  "author": "Elise Fiskeseth",
   "type": "module",
-  "license": "UNLICENSED",
-  "repository": { "type": "git", "url": "git+https://github.com/kraftlauget/persona-devtools.git" },
-  "publishConfig": { "registry": "https://npm.pkg.github.com" },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./node": { "types": "./dist/node.d.ts", "import": "./dist/node.js" },
-    "./vite": { "types": "./dist/vite.d.ts", "import": "./dist/vite.js" },
-    "./a11y": { "types": "./dist/a11y.d.ts", "import": "./dist/a11y.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./a11y": {
+      "types": "./dist/a11y.d.ts",
+      "import": "./dist/a11y.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "production": "./dist/react.prod.js",
       "import": "./dist/react.js"
     }
   },
-  "bin": { "persona-devtools": "./dist/cli.js" },
-  "files": ["dist", "skills"],
+  "bin": {
+    "persona-devtools": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
   "scripts": {
     "build": "tsup",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "prepack": "cp ../../README.md README.md"
   },
   "peerDependencies": {
     "react": ">=18",
     "vite": ">=5"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true },
-    "vite": { "optional": true }
+    "react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/react": "^19.1.8",

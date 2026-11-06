@@ -149,6 +149,13 @@ export interface PersonaDevtoolsConfig {
   auth?: AuthAdapter;
   /** The roles personas can have, keyed by id. Optional. */
   roles?: Record<string, RoleSpec>;
+  /**
+   * Built-in accessibility personas (no colours, colour blindness, 200 % text, 400 % zoom, screen
+   * reader, keyboard only and more), listed after the project's own. On by default. They use the
+   * first template and, when `roles` has one called "guest", that role; set either here. A
+   * persona with the same id in the store replaces the built-in one.
+   */
+  accessibilityPersonas?: boolean | { template?: string; role?: string; group?: string };
   commands?: Record<string, Command>;
   /** Where the routes are mounted. Defaults to `/api/persona-devtools`. */
   basePath?: string;
@@ -167,6 +174,8 @@ export interface PersonaDevtoolsConfig {
 export interface PersonaSummary extends Persona {
   params: Record<string, ParamValue>;
   templateTitle: string;
+  /** One of the built-in accessibility personas, not stored in the project. */
+  builtIn?: boolean;
 }
 
 export interface TemplateSummary {
