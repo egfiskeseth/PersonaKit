@@ -1,5 +1,5 @@
 {
-  "name": "persona-kit-monorepo",
+  "name": "persona-devtools-monorepo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.16.1",

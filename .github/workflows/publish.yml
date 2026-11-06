@@ -1,0 +1,40 @@
+# Publishes @kraftlauget/persona-devtools to GitHub Packages when a version tag is pushed:
+#   1. bump "version" in packages/persona-devtools/package.json and commit
+#   2. git tag v0.2.0 && git push --tags
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: "@kraftlauget"
+      - run: pnpm install --frozen-lockfile
+      - name: The tag matches the package version
+        run: |
+          version=$(node -p "require('./packages/persona-devtools/package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, package $version"; exit 1; }
+      - run: pnpm build
+      # Links the persona-devtools bin, which only exists once the package is built.
+      - run: pnpm install --frozen-lockfile --offline
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: The shop's production build has no widget
+        run: pnpm --filter shop-example check
+      - run: pnpm --filter @kraftlauget/persona-devtools publish --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
