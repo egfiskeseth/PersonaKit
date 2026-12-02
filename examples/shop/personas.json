@@ -76,7 +76,7 @@
       "template": "shopper",
       "description": "Sees no colours (achromatopsia). Finds anything that relies on colour alone.",
       "group": "Accessibility",
-      "avatar": "🎨",
+      "avatar": "/avatars/mona.webp",
       "params": {
         "experience": "experienced"
       },
@@ -91,7 +91,7 @@
       "template": "shopper",
       "description": "Red-green colour blind (deuteranopia), the most common type.",
       "group": "Accessibility",
-      "avatar": "🎨",
+      "avatar": "/avatars/ravn.webp",
       "params": {
         "experience": "experienced"
       },
@@ -106,7 +106,7 @@
       "template": "shopper",
       "description": "Red blind (protanopia). Reds look dark and muddy.",
       "group": "Accessibility",
-      "avatar": "🎨",
+      "avatar": "/avatars/pia.webp",
       "params": {
         "experience": "experienced"
       },
@@ -121,7 +121,7 @@
       "template": "shopper",
       "description": "Cataract: blurred vision and low contrast.",
       "group": "Accessibility",
-      "avatar": "🌫️",
+      "avatar": "/avatars/grete.webp",
       "params": {
         "experience": "experienced"
       },
@@ -136,7 +136,7 @@
       "template": "shopper",
       "description": "Low vision: browser text size at 200 %. Text set in px will not grow.",
       "group": "Accessibility",
-      "avatar": "🔎",
+      "avatar": "/avatars/synnove.webp",
       "params": {
         "experience": "experienced"
       },
@@ -151,7 +151,7 @@
       "template": "shopper",
       "description": "Low vision: 400 % browser zoom (WCAG reflow).",
       "group": "Accessibility",
-      "avatar": "🔎",
+      "avatar": "/avatars/leif.webp",
       "params": {
         "experience": "experienced"
       },
@@ -166,7 +166,7 @@
       "template": "shopper",
       "description": "Blind, uses a screen reader and the keyboard. Simulated reader with speech and a log.",
       "group": "Accessibility",
-      "avatar": "🧑🏻‍🦯",
+      "avatar": "/avatars/sigurd.webp",
       "params": {
         "experience": "experienced"
       },
@@ -182,7 +182,7 @@
       "template": "shopper",
       "description": "Motor impairment: keyboard only, the mouse is switched off.",
       "group": "Accessibility",
-      "avatar": "⌨",
+      "avatar": "/avatars/kari.webp",
       "params": {
         "experience": "experienced"
       },
@@ -197,7 +197,7 @@
       "template": "shopper",
       "description": "Hand tremor: outlines click targets smaller than 24 × 24 px.",
       "group": "Accessibility",
-      "avatar": "🤏🏼",
+      "avatar": "/avatars/tor.webp",
       "params": {
         "experience": "experienced"
       },
@@ -212,14 +212,14 @@
       "template": "shopper",
       "description": "Dyslexia: WCAG text spacing (line, letter, word and paragraph spacing).",
       "group": "Accessibility",
-      "avatar": "📖",
+      "avatar": "/avatars/dina.webp",
       "params": {
         "experience": "experienced"
       },
+      "role": "guest",
       "accessibility": {
         "textSpacing": true
-      },
-      "role": "guest"
+      }
     },
     {
       "id": "mira",
@@ -227,7 +227,7 @@
       "template": "shopper",
       "description": "Vestibular disorder: prefers reduced motion.",
       "group": "Accessibility",
-      "avatar": "🏎️",
+      "avatar": "/avatars/mira.webp",
       "params": {
         "experience": "experienced"
       },

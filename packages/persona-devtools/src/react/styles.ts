@@ -143,6 +143,7 @@ export const css = `
 }
 .pd-avatar-lg { width: 52px; height: 52px; font-size: 18px; }
 .pd-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pd-avatar-img { border-radius: 24%; }
 .pd-avatar-emoji { background: none; border-radius: 0; overflow: visible; font-size: 30px; line-height: 1; }
 .pd-avatar-emoji.pd-avatar-lg { font-size: 40px; }
 .pd-avatar-empty { background: var(--pd-hover); color: var(--pd-muted); }

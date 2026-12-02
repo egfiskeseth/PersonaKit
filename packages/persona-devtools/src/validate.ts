@@ -84,7 +84,8 @@ export function validatePersona(
   for (const [key, max] of [
     ["description", 200],
     ["group", 40],
-    ["avatar", 300],
+    // An inlined image (data:image/…) may be longer than an emoji or a URL.
+    ["avatar", typeof raw.avatar === "string" && raw.avatar.startsWith("data:image/") ? 20_000 : 300],
   ] as const) {
     const result = optionalText(raw, key, max);
     if (!result.ok) return result;

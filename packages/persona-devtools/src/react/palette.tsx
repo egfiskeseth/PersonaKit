@@ -134,7 +134,7 @@ export function Avatar({
   const avatar = persona.avatar?.trim();
   if (avatar && /^(https?:\/\/|\/|data:image\/)/.test(avatar)) {
     return (
-      <span className={`pd-avatar${size}`} aria-hidden="true">
+      <span className={`pd-avatar pd-avatar-img${size}`} aria-hidden="true">
         <img src={avatar} alt="" />
       </span>
     );
@@ -836,7 +836,7 @@ function PersonaEditor({
             <div className="pd-row">
               <label className="pd-field">
                 <span>Picture</span>
-                <input value={draft.avatar} maxLength={300} placeholder="Initials" onChange={(event) => set("avatar", event.target.value)} aria-describedby={`${formId}-avatar`} />
+                <input value={draft.avatar.startsWith("data:image/") ? "(built-in icon)" : draft.avatar} placeholder="Initials" onFocus={(event) => event.target.select()} onChange={(event) => set("avatar", event.target.value)} aria-describedby={`${formId}-avatar`} />
                 <span id={`${formId}-avatar`} className="pd-hint">
                   An emoji or an image URL.
                 </span>
