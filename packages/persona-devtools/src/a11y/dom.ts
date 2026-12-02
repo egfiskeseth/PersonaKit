@@ -9,8 +9,14 @@ import { describeNeeds, type AccessibilityNeeds, type Vision } from "./needs";
 
 // --- Applying it to the page ------------------------------------------------------------
 
-/** Everything the layer adds to the page carries this attribute, and is left out of its effects. */
-const OWN = "data-pd-a11y";
+/**
+ * Everything the layer adds to the page carries this attribute, and is left out of its effects.
+ * The widget carries it too, so the devtools stay usable whatever a persona simulates.
+ */
+export const OWN = "data-pd-a11y";
+
+/** Just under the widget (2147483000), so filters reach the app but never the devtools. */
+const FILTER_LAYER_Z = 2147482999;
 let cleanups: (() => void)[] = [];
 
 /** Colour vision deficiency matrices (Machado, Oliveira & Fernandes 2009, severity 1), in linear RGB. */
@@ -120,9 +126,23 @@ function emulateMedia(zoom: number, reducedMotion: boolean) {
   });
 }
 
+/**
+ * Vision is simulated with a backdrop-filter on a click-through layer over the page, not a filter
+ * on <html>: a filter reaches every descendant, the widget included, while the layer only changes
+ * what is painted under it. The widget, the screen reader panel and the badge sit above it.
+ */
+function addFilterLayer(filter: string) {
+  const layer = document.createElement("div");
+  layer.setAttribute(OWN, "");
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:${FILTER_LAYER_Z};backdrop-filter:${filter};-webkit-backdrop-filter:${filter}`;
+  document.body.appendChild(layer);
+  cleanups.push(() => layer.remove());
+}
+
 function applyVision(vision: Vision) {
-  if (vision === "grayscale") return addStyle("html { filter: grayscale(1); }");
-  if (vision === "blurred") return addStyle("html { filter: blur(1.6px) contrast(0.7); }");
+  if (vision === "grayscale") return addFilterLayer("grayscale(1)");
+  if (vision === "blurred") return addFilterLayer("blur(1.6px) contrast(0.7)");
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute(OWN, "");
   svg.setAttribute("aria-hidden", "true");
@@ -130,12 +150,12 @@ function applyVision(vision: Vision) {
   svg.innerHTML = `<filter id="pd-a11y-vision" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${MATRICES[vision]}"/></filter>`;
   document.body.appendChild(svg);
   cleanups.push(() => svg.remove());
-  // A filter on the root element keeps position: fixed working, unlike on any other element.
-  addStyle("html { filter: url(#pd-a11y-vision); }");
+  addFilterLayer("url(#pd-a11y-vision)");
 }
 
 function applyKeyboardOnly() {
-  addStyle(`html, html * { cursor: none !important; }`);
+  // The cursor is hidden over the app but not over the widget, which still takes the mouse.
+  addStyle(`html, html *:not([${OWN}], [${OWN}] *) { cursor: none !important; } [${OWN}] { cursor: default !important; }`);
   // Mouse clicks have detail ≥ 1; clicks from Enter or Space on a button have detail 0.
   const block = (event: Event) => {
     if ((event.target as Element | null)?.closest?.(`[${OWN}]`)) return;
@@ -413,10 +433,10 @@ function showIndicator(labels: string[], zoom: number) {
   badge.setAttribute(OWN, "");
   badge.setAttribute("aria-hidden", "true");
   badge.style.cssText =
-    `position:fixed;left:16px;bottom:16px;z-index:2147483647;max-width:calc(${100 * zoom}vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#1c1d21;color:#ecedef;border-radius:12px;font:500 12px/1.3 system-ui;pointer-events:none`;
+    `position:fixed;left:16px;bottom:16px;z-index:2147483647;max-width:calc(${100 * zoom}vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#1b1b1b;color:#f3efe4;border-radius:12px;font:500 12px/1.3 Roboto,ui-sans-serif,system-ui,sans-serif;pointer-events:none`;
   badge.innerHTML =
-    `<span style="background:#8ab4ff;color:#1c1d21;border-radius:99px;padding:2px 8px">A11y</span>` +
-    labels.map((label) => `<span style="border:1px solid #363940;border-radius:99px;padding:1px 8px">${label}</span>`).join("");
+    `<span style="background:#ffb700;color:#1b1b1b;border-radius:99px;padding:2px 8px;font-weight:700">A11y</span>` +
+    labels.map((label) => `<span style="border:1px solid #45423c;border-radius:99px;padding:1px 8px">${label}</span>`).join("");
   document.body.appendChild(badge);
   cleanups.push(() => badge.remove());
 }

@@ -3,11 +3,18 @@ import type { AccessibilityNeeds } from "./a11y/needs";
 export type ParamValue = string | number | boolean;
 
 /** One knob a persona can turn on its template, shown as a field in the persona editor. */
+/** Shown in the widget's persona editor. */
+interface ParamText {
+  label?: string;
+  /** One short line under the field: what the setting changes in the account. */
+  hint?: string;
+}
+
 export type ParamSpec =
-  | { type: "number"; label?: string; default: number; min?: number; max?: number }
-  | { type: "boolean"; label?: string; default: boolean }
-  | { type: "string"; label?: string; default: string }
-  | { type: "select"; label?: string; default: string; options: readonly string[] };
+  | (ParamText & { type: "number"; default: number; min?: number; max?: number })
+  | (ParamText & { type: "boolean"; default: boolean })
+  | (ParamText & { type: "string"; default: string })
+  | (ParamText & { type: "select"; default: string; options: readonly string[] });
 
 export type ParamSchema = Record<string, ParamSpec>;
 

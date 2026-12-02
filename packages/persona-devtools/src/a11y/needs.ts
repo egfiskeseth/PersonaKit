@@ -43,8 +43,8 @@ export const NO_NEEDS: AccessibilityNeeds = {
 
 /** The fields the widget's editor shows, in order. */
 export const NEED_FIELDS: (
-  | { key: keyof AccessibilityNeeds; label: string; type: "select"; options: readonly string[]; optionLabels: Record<string, string> }
-  | { key: keyof AccessibilityNeeds; label: string; type: "boolean" }
+  | { key: keyof AccessibilityNeeds; label: string; hint?: string; type: "select"; options: readonly string[]; optionLabels: Record<string, string> }
+  | { key: keyof AccessibilityNeeds; label: string; hint?: string; type: "boolean" }
 )[] = [
   {
     key: "vision",
@@ -60,13 +60,13 @@ export const NEED_FIELDS: (
       blurred: "Blurred, low contrast (cataract)",
     },
   },
-  { key: "textSize", label: "Browser text size", type: "select", options: TEXT_SIZES, optionLabels: { 100: "100 %", 150: "150 %", 200: "200 %" } },
-  { key: "zoom", label: "Browser zoom (emulated)", type: "select", options: ZOOMS, optionLabels: { 100: "100 %", 200: "200 %", 400: "400 % (reflow)" } },
-  { key: "textSpacing", label: "WCAG text spacing", type: "boolean" },
-  { key: "keyboardOnly", label: "Keyboard only", type: "boolean" },
-  { key: "targetSize", label: "Outline small click targets", type: "boolean" },
-  { key: "screenReader", label: "Simulated screen reader", type: "boolean" },
-  { key: "reducedMotion", label: "Reduced motion", type: "boolean" },
+  { key: "textSize", label: "Text size", type: "select", options: TEXT_SIZES, optionLabels: { 100: "100 %", 150: "150 %", 200: "200 %" } },
+  { key: "zoom", label: "Zoom", type: "select", options: ZOOMS, optionLabels: { 100: "100 %", 200: "200 %", 400: "400 % (reflow)" } },
+  { key: "keyboardOnly", label: "Keyboard only", hint: "The mouse is turned off", type: "boolean" },
+  { key: "screenReader", label: "Screen reader", hint: "Reads focus aloud and lists it", type: "boolean" },
+  { key: "textSpacing", label: "Wider text spacing", hint: "WCAG 1.4.12", type: "boolean" },
+  { key: "reducedMotion", label: "Reduced motion", hint: "Animations off", type: "boolean" },
+  { key: "targetSize", label: "Show small click targets", hint: "Under 24 × 24 px", type: "boolean" },
 ];
 
 const oneOf = <T extends string>(options: readonly T[], value: unknown, fallback: T): T =>

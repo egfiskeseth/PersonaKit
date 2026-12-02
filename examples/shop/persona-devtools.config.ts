@@ -20,10 +20,22 @@ export default defineConfig({
   templates: {
     shopper: defineTemplate({
       title: "Kraftlauget Shop",
-      description: "Erfaring styrer hjelpetekstane; kunderegisteret gir profil og ordrehistorikk (berre tilsette og familie).",
+      description: "Ein handlande i nettbutikken.",
       params: {
-        experience: { type: "select", label: "Experience", default: "new", options: ["new", "experienced"] },
-        customer: { type: "select", label: "Customer record", default: "none", options: CUSTOMER_IDS },
+        experience: {
+          type: "select",
+          label: "Erfaring",
+          hint: "Nye får hjelpetekstar rundt i butikken; erfarne får dei ikkje.",
+          default: "new",
+          options: ["new", "experienced"],
+        },
+        customer: {
+          type: "select",
+          label: "Kunde",
+          hint: "Gir profil og ordrehistorikk. Berre for tilsette og familie.",
+          default: "none",
+          options: CUSTOMER_IDS,
+        },
       },
       seed: () => {},
     }),

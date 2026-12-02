@@ -16,10 +16,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { NEED_FIELDS, NO_NEEDS, compactNeeds, parseNeeds, type AccessibilityNeeds } from "../a11y/needs";
+import { OWN } from "../a11y/dom";
+import { NEED_FIELDS, NO_NEEDS, compactNeeds, describeNeeds, parseNeeds, type AccessibilityNeeds } from "../a11y/needs";
 import { createClient, type PersonaDevtoolsClient } from "../client";
 import * as runtime from "../runtime";
-import { hueOf, initials, matches, parseQuery, rank, slugify } from "./search";
+import { hueOf, initials, slugify } from "./search";
 import { injectStyles } from "./styles";
 
 /** Present in every build of the widget, so `persona-devtools check` can find it in a bundle. */
@@ -112,31 +113,41 @@ function trapTab(event: ReactKeyboardEvent<HTMLDivElement>) {
   }
 }
 
-export function Avatar({ persona }: { persona: Pick<Persona, "id" | "name" | "avatar"> | null }) {
+/** Kraftlauget's light tones, for initials avatars. Each persona keeps the same one. */
+const AVATAR_TONES = ["#ffb700", "#d5c8b8", "#e3e8dc", "#e2e9ef", "#fff1cc", "#ece4d8", "#c9d4c1", "#c4d2df"];
+
+export function Avatar({
+  persona,
+  large = false,
+}: {
+  persona: Pick<Persona, "id" | "name" | "avatar"> | null;
+  large?: boolean;
+}) {
+  const size = large ? " pd-avatar-lg" : "";
   if (!persona) {
     return (
-      <span className="pd-avatar pd-avatar-emoji" aria-hidden="true">
-        ·
+      <span className={`pd-avatar pd-avatar-empty${size}`} aria-hidden="true">
+        ?
       </span>
     );
   }
   const avatar = persona.avatar?.trim();
   if (avatar && /^(https?:\/\/|\/|data:image\/)/.test(avatar)) {
     return (
-      <span className="pd-avatar" aria-hidden="true">
+      <span className={`pd-avatar${size}`} aria-hidden="true">
         <img src={avatar} alt="" />
       </span>
     );
   }
   if (avatar) {
     return (
-      <span className="pd-avatar pd-avatar-emoji" aria-hidden="true">
+      <span className={`pd-avatar pd-avatar-emoji${size}`} aria-hidden="true">
         {avatar}
       </span>
     );
   }
   return (
-    <span className="pd-avatar" style={{ background: `hsl(${hueOf(persona.id)} 65% 72%)` }} aria-hidden="true">
+    <span className={`pd-avatar${size}`} style={{ background: AVATAR_TONES[hueOf(persona.id) % AVATAR_TONES.length] }} aria-hidden="true">
       {initials(persona.name)}
     </span>
   );
@@ -216,10 +227,8 @@ export function PersonaDevtools({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key !== hotkey || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      const isSearch = target instanceof HTMLElement && target.dataset.pdSearch !== undefined;
       // Typing the key into a field, the app's or the editor's, types it.
-      if (isEditable(target) && !isSearch) return;
+      if (isEditable(event.target)) return;
       event.preventDefault();
       if (open) close();
       else show();
@@ -278,7 +287,7 @@ export function PersonaDevtools({
   const current = active.persona;
 
   return (
-    <div className={`pd-root ${WIDGET_MARKER}`} ref={rootRef}>
+    <div className={`pd-root ${WIDGET_MARKER}`} ref={rootRef} {...{ [OWN]: "" }}>
       {tab && (
         <button
           type="button"
@@ -288,6 +297,9 @@ export function PersonaDevtools({
           title={current ? `${current.name} — persona palette (${hotkey})` : `Persona palette (${hotkey})`}
         >
           <Avatar persona={current} />
+          <span className="pd-tab-name" aria-hidden="true">
+            <span>{current?.name ?? "Persona"}</span>
+          </span>
         </button>
       )}
       {open && (
@@ -303,6 +315,7 @@ export function PersonaDevtools({
                 data={data}
                 commands={commands}
                 current={current}
+                needs={active.accessibility}
                 recent={recent}
                 error={error}
                 onSwitch={(persona) => void switchTo(persona)}
@@ -347,10 +360,9 @@ export function PersonaDevtools({
   );
 }
 
-type Item = { key: string; section: string; title: string; subtitle?: string; meta?: string; search: string } & (
+type Item = { key: string; section: string; title: string; subtitle?: string; meta?: string } & (
   | { kind: "persona"; persona: PersonaSummary }
   | { kind: "command"; command: CommandSummary; count: number | null }
-  | { kind: "page" }
 );
 
 function commandTitle(command: CommandSummary, count: number | null): string {
@@ -362,6 +374,7 @@ function Home({
   data,
   commands,
   current,
+  needs,
   recent,
   error,
   onSwitch,
@@ -372,6 +385,7 @@ function Home({
   data: PersonasResponse | null;
   commands: CommandSummary[];
   current: PersonaSummary | null;
+  needs: AccessibilityNeeds;
   recent: RecentEntry[];
   error: string | null;
   onSwitch: (persona: Persona) => void;
@@ -379,17 +393,16 @@ function Home({
   onManage: () => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [armed, setArmed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  useEffect(() => inputRef.current?.focus(), []);
+  // The list takes focus, so the arrow keys, Enter and Esc work as soon as the widget opens.
+  useEffect(() => listRef.current?.focus(), []);
 
   const items = useMemo<Item[]>(() => {
-    const { text, count } = parseQuery(query);
     const personaItems: Item[] = (data?.personas ?? []).map((persona) => ({
       key: `persona:${persona.id}`,
       kind: "persona",
@@ -397,8 +410,6 @@ function Home({
       section: persona.group ?? "Personas",
       title: persona.name,
       subtitle: persona.description ?? persona.templateTitle,
-      meta: persona.id,
-      search: `${persona.id} ${persona.description ?? ""} ${persona.group ?? ""} ${persona.templateTitle} persona switch`,
     }));
     const commandItem = (command: CommandSummary, n: number | null, key = `command:${command.id}`, section = command.group): Item => ({
       key,
@@ -409,48 +420,19 @@ function Home({
       title: commandTitle(command, n),
       subtitle: command.blocked ?? undefined,
       meta: command.id,
-      search: `${command.id} ${command.keywords ?? ""}`,
     });
-    const manage: Item = {
-      key: "page:personas",
-      kind: "page",
-      section: "Manage",
-      title: "Edit personas",
-      subtitle: data?.readonly ? "Read-only in this project" : "Add, change or remove personas",
-      search: "new create add persona editor setup manage",
-    };
-
-    if (!query.trim()) {
-      const recentItems = recent.flatMap((entry) => {
-        const command = commands.find((c) => c.id === entry.id && !c.confirm);
-        return command ? [commandItem(command, entry.count, `recent:${command.id}`, "Recent")] : [];
-      });
-      return [...recentItems, ...personaItems, ...commands.map((c) => commandItem(c, null)), manage];
-    }
-
-    // A trailing number is a count only for commands that take one; elsewhere it is part of the text.
-    const queryFor = (item: Item) => (item.kind === "command" && item.command.count && count !== null ? text : query);
-    const all = [...personaItems, ...commands.map((c) => commandItem(c, c.count && count !== null ? count : null)), manage];
-    return rank(
-      all.filter((item) => {
-        const title = item.kind === "command" ? item.command.title.replace("{count}", "") : item.title;
-        return matches(queryFor(item), `${title} ${item.search}`);
-      }),
-      text,
-      // Everything that matched the query also matches `text`, its words minus the count.
-      (item) => ({
-        title: item.kind === "command" ? item.command.title.replace("{count} ", "") : item.title,
-        extra: `${item.title} ${item.search}`,
-      }),
-    );
-  }, [query, data, commands, recent]);
+    const recentItems = recent.flatMap((entry) => {
+      const command = commands.find((c) => c.id === entry.id && !c.confirm);
+      return command ? [commandItem(command, entry.count, `recent:${command.id}`, "Recent")] : [];
+    });
+    return [...recentItems, ...personaItems, ...commands.map((c) => commandItem(c, null))];
+  }, [data, commands, recent]);
 
   const selected = Math.min(active, Math.max(items.length - 1, 0));
 
   async function activate(item: Item | undefined) {
     if (!item || busy) return;
     if (item.kind === "persona") return onSwitch(item.persona);
-    if (item.kind === "page") return onManage();
     if (item.command.blocked) return;
     if (item.command.confirm && armed !== item.key) {
       setArmed(item.key);
@@ -462,13 +444,17 @@ function Home({
     setArmed(null);
   }
 
-  function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActive((selected + step + items.length) % Math.max(items.length, 1));
       setArmed(null);
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      setActive(event.key === "Home" ? 0 : items.length - 1);
+      setArmed(null);
+    } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       void activate(items[selected]);
     } else if (event.key === "Escape") {
@@ -482,31 +468,42 @@ function Home({
   }, [listId, selected]);
 
   let lastSection = "";
-  const searching = query.trim() !== "";
+  const roles = data?.roles ?? {};
+  const activeNeeds = describeNeeds(needs);
 
   return (
     <>
-      <div className="pd-head">
-        <input
-          ref={inputRef}
-          data-pd-search=""
-          className="pd-search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-            setArmed(null);
-          }}
-          onKeyDown={onKeyDown}
-          placeholder="Switch persona or run a command…"
-          aria-label="Search personas and commands"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={items[selected] ? `${listId}-${selected}` : undefined}
-          autoComplete="off"
-          spellCheck={false}
-        />
+      <div className="pd-now">
+        <Avatar persona={current} large />
+        <div className="pd-now-text">
+          <span className="pd-now-label">{current ? "Signed in as" : "Not signed in as a persona"}</span>
+          <span className="pd-now-name">
+            {current?.name ?? "Pick one below"}
+            {current?.role && <RoleBadge role={current.role} roles={roles} />}
+          </span>
+          {activeNeeds.length > 0 && (
+            <span className="pd-needs" aria-label="Simulated accessibility needs">
+              {activeNeeds.map((label) => (
+                <span key={label} className="pd-need">
+                  {label}
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+        {busy && <span className="pd-hint">Running…</span>}
+        <button
+          type="button"
+          className="pd-button pd-button-small"
+          onClick={onManage}
+          title={data?.readonly ? "View personas (read-only in this project)" : "Add, change or remove personas"}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          {data?.readonly ? "View personas" : "Edit personas"}
+        </button>
       </div>
       {error && (
         <div className="pd-error" role="alert">
@@ -514,10 +511,19 @@ function Home({
         </div>
       )}
       <div className="pd-body">
-        <div id={listId} role="listbox" aria-label="Personas and commands">
-          {items.length === 0 && <div className="pd-empty">Nothing matches “{query.trim()}”.</div>}
+        <div
+          ref={listRef}
+          id={listId}
+          className="pd-list"
+          role="listbox"
+          tabIndex={0}
+          aria-label="Personas and commands"
+          aria-activedescendant={items[selected] ? `${listId}-${selected}` : undefined}
+          onKeyDown={onKeyDown}
+        >
+          {items.length === 0 && <div className="pd-empty">No personas or commands yet.</div>}
           {items.map((item, index) => {
-            const header = !searching && item.section !== lastSection ? item.section : null;
+            const header = item.section !== lastSection ? item.section : null;
             lastSection = item.section;
             const disabled = item.kind === "command" && !!item.command.blocked;
             const isArmed = armed === item.key;
@@ -532,7 +538,6 @@ function Home({
                 <div
                   id={`${listId}-${index}`}
                   role="option"
-                  tabIndex={-1}
                   aria-selected={index === selected}
                   aria-disabled={disabled || undefined}
                   className="pd-item"
@@ -540,36 +545,27 @@ function Home({
                   onClick={() => void activate(item)}
                 >
                   {item.kind === "persona" && <Avatar persona={item.persona} />}
+                  {item.kind === "command" && (
+                    <span className="pd-icon" aria-hidden="true">
+                      ›_
+                    </span>
+                  )}
                   <span className="pd-item-text">
                     <span className="pd-item-title">
-                      {isArmed ? (
-                        <span className="pd-warn">Press Enter again to {item.title.toLocaleLowerCase()}</span>
-                      ) : (
-                        item.title
-                      )}
+                      {isArmed ? <span className="pd-warn">Click or press Enter again to {item.title.toLocaleLowerCase()}</span> : item.title}
                     </span>
                     {item.subtitle && <span className="pd-item-sub">{item.subtitle}</span>}
                   </span>
-                  {isCurrent ? <span className="pd-current">Signed in</span> : item.meta && <span className="pd-item-meta">{item.meta}</span>}
+                  <span className="pd-item-end">
+                    {isCurrent && <span className="pd-current">Signed in</span>}
+                    {item.kind === "persona" && item.persona.role && <RoleBadge role={item.persona.role} roles={roles} />}
+                    {item.kind === "command" && item.meta && <span className="pd-kbd">{item.meta}</span>}
+                  </span>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
-      <div className="pd-foot">
-        <span>
-          <span className="pd-kbd">↑↓</span> move
-        </span>
-        <span>
-          <span className="pd-kbd">Enter</span> {busy ? "running…" : "run"}
-        </span>
-        <span>
-          <span className="pd-kbd">Esc</span> close
-        </span>
-        <span>
-          a number after a space sets a count: <span className="pd-kbd">due 12</span>
-        </span>
       </div>
     </>
   );
@@ -624,12 +620,13 @@ function PersonaList({
             <Avatar persona={persona} />
             <span className="pd-item-text">
               <span className="pd-item-title">{persona.name}</span>
-              <span className="pd-item-sub">
-                {persona.description ?? persona.templateTitle}
-              </span>
+              <span className="pd-item-sub">{persona.description ?? persona.templateTitle}</span>
             </span>
-            {persona.role && <RoleBadge role={persona.role} roles={data?.roles ?? {}} />}
-            {current?.id === persona.id ? <span className="pd-current">Signed in</span> : <span className="pd-item-meta">{persona.id}</span>}
+            <span className="pd-item-end">
+              {current?.id === persona.id && <span className="pd-current">Signed in</span>}
+              {persona.builtIn && <span className="pd-tag">Built in</span>}
+              {persona.role && <RoleBadge role={persona.role} roles={data?.roles ?? {}} />}
+            </span>
           </button>
         ))}
       </div>
@@ -764,6 +761,17 @@ function PersonaEditor({
     }
   }
 
+  const roleEntries = Object.entries(data.roles);
+  const groups = [...new Set(data.personas.map((p) => p.group).filter(Boolean))];
+  const selects = NEED_FIELDS.filter((f) => f.type === "select");
+  const toggles = NEED_FIELDS.filter((f) => f.type === "boolean");
+  const hasParams = template && Object.keys(template.params).length > 0;
+  const note = persona?.builtIn
+    ? "This is a built-in persona. Saving stores your own copy in this project, which replaces the built-in one."
+    : !isNew
+      ? "Changes apply to the persona's starting data. The account keeps what it has until you sign in fresh."
+      : null;
+
   return (
     <div
       style={{ display: "contents" }}
@@ -776,10 +784,9 @@ function PersonaEditor({
     >
       <div className="pd-head">
         <button type="button" className="pd-button pd-button-ghost" onClick={onBack}>
-          ‹ Personas
+          ‹ Back
         </button>
-        <span className="pd-title">{isNew ? "New persona" : `Edit ${persona.name}`}</span>
-        <Avatar persona={{ id: draft.id || "new", name: draft.name || "?", avatar: draft.avatar }} />
+        <span className="pd-title">{isNew ? "New persona" : persona.name}</span>
       </div>
       <form
         id={formId}
@@ -795,150 +802,185 @@ function PersonaEditor({
           </div>
         )}
         <div className="pd-form">
-          <div className="pd-row">
+          <section className="pd-group" aria-labelledby={`${formId}-profile`}>
+            <h3 id={`${formId}-profile`} className="pd-group-title">
+              Profile
+            </h3>
+            <div className="pd-profile">
+              <Avatar persona={{ id: draft.id || "new", name: draft.name || "?", avatar: draft.avatar }} large />
+              <label className="pd-field">
+                <span>Name</span>
+                <input
+                  ref={nameRef}
+                  required
+                  maxLength={60}
+                  value={draft.name}
+                  placeholder="Kari Nordmann"
+                  onChange={(event) => {
+                    const name = event.target.value;
+                    setDraft((d) => ({ ...d, name, id: idTouched ? d.id : slugify(name) }));
+                  }}
+                />
+              </label>
+            </div>
             <label className="pd-field">
-              <span>Name</span>
-              <input
-                ref={nameRef}
-                required
-                maxLength={60}
-                value={draft.name}
-                onChange={(event) => {
-                  const name = event.target.value;
-                  setDraft((d) => ({ ...d, name, id: idTouched ? d.id : slugify(name) }));
-                }}
+              <span>Description</span>
+              <textarea
+                rows={2}
+                value={draft.description}
+                maxLength={200}
+                placeholder="What sets this persona apart, in one line"
+                onChange={(event) => set("description", event.target.value)}
               />
             </label>
-            <label className="pd-field">
-              <span>Id</span>
-              <input
-                required
-                pattern="[a-z0-9][a-z0-9\-]{0,39}"
-                maxLength={40}
-                value={draft.id}
-                onChange={(event) => {
-                  setIdTouched(true);
-                  set("id", event.target.value.toLowerCase());
-                }}
-                aria-describedby={`${formId}-id`}
-              />
-              <span id={`${formId}-id`} className="pd-hint">
-                {isNew ? "Used in ?as=<id>." : "Changing it signs in as a new, separate account."}
-              </span>
-            </label>
-          </div>
-          <div className="pd-row">
-            <label className="pd-field">
-              <span>Avatar</span>
-              <input value={draft.avatar} maxLength={300} placeholder="Initials" onChange={(event) => set("avatar", event.target.value)} aria-describedby={`${formId}-avatar`} />
-              <span id={`${formId}-avatar`} className="pd-hint">
-                An emoji, or an image URL.
-              </span>
-            </label>
-            <label className="pd-field">
-              <span>Group</span>
-              <input value={draft.group} maxLength={40} placeholder="Personas" onChange={(event) => set("group", event.target.value)} list={`${formId}-groups`} />
-              <datalist id={`${formId}-groups`}>
-                {[...new Set(data.personas.map((p) => p.group).filter(Boolean))].map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
-            </label>
-          </div>
-          <label className="pd-field">
-            <span>Description</span>
-            <textarea value={draft.description} maxLength={200} placeholder="What the account holds, in one line" onChange={(event) => set("description", event.target.value)} />
-          </label>
-          <div className="pd-row">
-            <label className="pd-field">
-              <span>Template</span>
-              <select value={draft.template} onChange={(event) => chooseTemplate(event.target.value)} aria-describedby={`${formId}-template`}>
-                {data.templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </select>
-              {template?.description && (
-                <span id={`${formId}-template`} className="pd-hint">
-                  {template.description}
+            <div className="pd-row">
+              <label className="pd-field">
+                <span>Picture</span>
+                <input value={draft.avatar} maxLength={300} placeholder="Initials" onChange={(event) => set("avatar", event.target.value)} aria-describedby={`${formId}-avatar`} />
+                <span id={`${formId}-avatar`} className="pd-hint">
+                  An emoji or an image URL.
                 </span>
-              )}
-            </label>
-            <label className="pd-field">
-              <span>Lands on</span>
-              <input value={draft.landing} placeholder="/" onChange={(event) => set("landing", event.target.value)} />
-            </label>
-          </div>
-          {Object.keys(data.roles).length > 0 && (
-            <label className="pd-field">
-              <span>Role</span>
-              <select value={draft.role} onChange={(event) => set("role", event.target.value)} aria-describedby={`${formId}-role`}>
-                <option value="">No role</option>
-                {Object.entries(data.roles).map(([id, role]) => (
-                  <option key={id} value={id}>
-                    {role.label}
-                  </option>
-                ))}
-              </select>
-              {draft.role && data.roles[draft.role]?.description && (
-                <span id={`${formId}-role`} className="pd-hint">
-                  {data.roles[draft.role]?.description}
+              </label>
+              <label className="pd-field">
+                <span>Group</span>
+                <input value={draft.group} maxLength={40} placeholder="Personas" onChange={(event) => set("group", event.target.value)} list={`${formId}-groups`} aria-describedby={`${formId}-group`} />
+                <datalist id={`${formId}-groups`}>
+                  {groups.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+                <span id={`${formId}-group`} className="pd-hint">
+                  The heading it's listed under.
                 </span>
-              )}
-            </label>
-          )}
-          {template && Object.keys(template.params).length > 0 && (
-            <fieldset className="pd-fieldset">
-              <legend>{template.title}</legend>
-              {Object.entries(template.params).map(([key, spec]) => (
-                <ParamField key={key} name={key} spec={spec} value={draft.params[key]} onChange={(value) => setDraft((d) => ({ ...d, params: { ...d.params, [key]: value } }))} />
-              ))}
-            </fieldset>
-          )}
-          <fieldset className="pd-fieldset">
-            <legend>Accessibility needs</legend>
-            {NEED_FIELDS.map((field) =>
-              field.type === "boolean" ? (
-                <label key={field.key} className="pd-check">
-                  <input
-                    type="checkbox"
-                    checked={draft.accessibility[field.key] === true}
-                    onChange={(event) => set("accessibility", { ...draft.accessibility, [field.key]: event.target.checked })}
-                  />
-                  <span>{field.label}</span>
-                </label>
-              ) : (
-                <label key={field.key} className="pd-field">
-                  <span>{field.label}</span>
-                  <select
-                    value={String(draft.accessibility[field.key] ?? NO_NEEDS[field.key])}
-                    onChange={(event) => set("accessibility", parseNeeds({ ...draft.accessibility, [field.key]: event.target.value }))}
-                  >
-                    {field.options.map((option) => (
-                      <option key={option} value={option}>
-                        {field.optionLabels[option] ?? option}
+              </label>
+            </div>
+          </section>
+
+          <section className="pd-group" aria-labelledby={`${formId}-account`}>
+            <h3 id={`${formId}-account`} className="pd-group-title">
+              Account
+            </h3>
+            <div className="pd-row">
+              <label className="pd-field">
+                <span>Template</span>
+                <select value={draft.template} onChange={(event) => chooseTemplate(event.target.value)} aria-describedby={`${formId}-template`}>
+                  {data.templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+                {template?.description && (
+                  <span id={`${formId}-template`} className="pd-hint">
+                    {template.description}
+                  </span>
+                )}
+              </label>
+              {roleEntries.length > 0 && (
+                <label className="pd-field">
+                  <span>Role</span>
+                  <select value={draft.role} onChange={(event) => set("role", event.target.value)} aria-describedby={`${formId}-role`}>
+                    <option value="">No role</option>
+                    {roleEntries.map(([id, role]) => (
+                      <option key={id} value={id}>
+                        {role.label}
                       </option>
                     ))}
                   </select>
+                  {draft.role && data.roles[draft.role]?.description && (
+                    <span id={`${formId}-role`} className="pd-hint">
+                      {data.roles[draft.role]?.description}
+                    </span>
+                  )}
                 </label>
-              ),
+              )}
+            </div>
+            {hasParams && (
+              <div className="pd-params">
+                {Object.entries(template.params).map(([key, spec]) => (
+                  <ParamField key={key} name={key} spec={spec} value={draft.params[key]} onChange={(value) => setDraft((d) => ({ ...d, params: { ...d.params, [key]: value } }))} />
+                ))}
+              </div>
             )}
-            <span className="pd-hint">Simulations for finding problems. Test with a real screen reader and real users too.</span>
-          </fieldset>
-          {persona?.builtIn && (
-            <p className="pd-note">Built in. Saving stores your version in this project's personas, where it replaces the built-in one.</p>
-          )}
-          {!isNew && <p className="pd-hint">Saving changes the persona's starting data. The account keeps what it has until it is reseeded.</p>}
+            <div className="pd-row">
+              <label className="pd-field">
+                <span>Id</span>
+                <input
+                  required
+                  pattern="[a-z0-9][a-z0-9\-]{0,39}"
+                  maxLength={40}
+                  value={draft.id}
+                  onChange={(event) => {
+                    setIdTouched(true);
+                    set("id", event.target.value.toLowerCase());
+                  }}
+                  aria-describedby={`${formId}-id`}
+                />
+                <span id={`${formId}-id`} className="pd-hint">
+                  {isNew ? "Lowercase letters, digits and dashes. Used in links: ?as=id" : "Changing it creates a new, separate account."}
+                </span>
+              </label>
+              <label className="pd-field">
+                <span>Start page</span>
+                <input value={draft.landing} placeholder="/" onChange={(event) => set("landing", event.target.value)} aria-describedby={`${formId}-landing`} />
+                <span id={`${formId}-landing`} className="pd-hint">
+                  Where you land after switching.
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section className="pd-group" aria-labelledby={`${formId}-a11y`}>
+            <h3 id={`${formId}-a11y`} className="pd-group-title">
+              Accessibility
+            </h3>
+            <p className="pd-hint pd-group-hint">Simulated on every page while this persona is active. They help you find problems, but don't replace testing with real assistive technology and real users.</p>
+            <div className="pd-row pd-row-3">
+              {selects.map((field) =>
+                field.type === "select" ? (
+                  <label key={field.key} className="pd-field">
+                    <span>{field.label}</span>
+                    <select
+                      value={String(draft.accessibility[field.key] ?? NO_NEEDS[field.key])}
+                      onChange={(event) => set("accessibility", parseNeeds({ ...draft.accessibility, [field.key]: event.target.value }))}
+                    >
+                      {field.options.map((option) => (
+                        <option key={option} value={option}>
+                          {field.optionLabels[option] ?? option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null,
+              )}
+            </div>
+            <div className="pd-toggles">
+              {toggles.map((field) => (
+                <label key={field.key} className="pd-toggle">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={draft.accessibility[field.key] === true}
+                    onChange={(event) => set("accessibility", { ...draft.accessibility, [field.key]: event.target.checked })}
+                  />
+                  <span className="pd-toggle-text">
+                    <span>{field.label}</span>
+                    {field.hint && <span className="pd-hint">{field.hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
         </div>
       </form>
+      {note && <p className="pd-footnote">{note}</p>}
       <div className="pd-actions">
         {!isNew && !persona.builtIn && (
           <button type="button" className="pd-button pd-button-danger pd-actions-start" disabled={busy} onClick={() => void remove()}>
-            {confirmDelete ? "Press again to delete" : "Delete"}
+            {confirmDelete ? "Click again to delete" : "Delete"}
           </button>
         )}
-        <button type="button" className="pd-button" disabled={busy} onClick={() => void save(true)}>
+        <button type="button" className="pd-button" disabled={busy} onClick={() => void save(true)} title="Save, then sign in with the account reset to its starting data">
           Save and sign in fresh
         </button>
         <button type="submit" form={formId} className="pd-button pd-button-primary" disabled={busy}>
@@ -960,12 +1002,22 @@ function ParamField({
   value: string | boolean | undefined;
   onChange: (value: string | boolean) => void;
 }) {
+  const hintId = useId();
   const label = spec.label ?? name;
+  const hint = spec.hint ? (
+    <span id={hintId} className="pd-hint">
+      {spec.hint}
+    </span>
+  ) : null;
+  const describedBy = spec.hint ? hintId : undefined;
   if (spec.type === "boolean") {
     return (
-      <label className="pd-check">
-        <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
-        <span>{label}</span>
+      <label className="pd-toggle">
+        <input type="checkbox" role="switch" checked={value === true} onChange={(event) => onChange(event.target.checked)} aria-describedby={describedBy} />
+        <span className="pd-toggle-text">
+          <span>{label}</span>
+          {hint}
+        </span>
       </label>
     );
   }
@@ -973,13 +1025,14 @@ function ParamField({
     return (
       <label className="pd-field">
         <span>{label}</span>
-        <select value={String(value ?? spec.default)} onChange={(event) => onChange(event.target.value)}>
+        <select value={String(value ?? spec.default)} onChange={(event) => onChange(event.target.value)} aria-describedby={describedBy}>
           {spec.options.map((option) => (
             <option key={option} value={option}>
               {option}
             </option>
           ))}
         </select>
+        {hint}
       </label>
     );
   }
@@ -999,7 +1052,9 @@ function ParamField({
         value={String(value ?? "")}
         placeholder={String(spec.default)}
         onChange={(event) => onChange(event.target.value)}
+        aria-describedby={describedBy}
       />
+      {hint}
     </label>
   );
 }
@@ -1007,7 +1062,10 @@ function ParamField({
 function RoleBadge({ role, roles }: { role: string; roles: PersonasResponse["roles"] }) {
   const spec = roles[role];
   return (
-    <span className="pd-role" style={spec?.color ? { borderColor: spec.color, color: spec.color } : undefined}>
+    <span
+      className="pd-role"
+      style={spec?.color ? { borderColor: spec.color, color: spec.color, background: `color-mix(in srgb, ${spec.color} 14%, transparent)` } : undefined}
+    >
       {spec?.label ?? role}
     </span>
   );
