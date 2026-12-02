@@ -1,6 +1,6 @@
 # Persona DevTools
 
-Switch between test personas inside your own app while you develop. A widget in the corner of every screen lets you become an admin, a new user, a guest or a screen-reader user in one keystroke, without logging out and usually without a reload.
+Switch between test personas inside your own app while you develop. A widget on the edge of every screen lets you become an admin, a new user, a guest or a screen-reader user in a couple of keystrokes, without logging out and usually without a reload.
 
 ```bash
 npm install -D @egfiskeseth/persona-devtools
@@ -8,10 +8,12 @@ npx persona-devtools init
 # then ask Claude Code: "set up persona devtools"
 ```
 
-Press <kbd>`</kbd>, or click the tab on the right edge, to open the widget. From there you can:
-- **Switch** to a persona.
-- **Run a dev command**, such as `overdue 4`.
-- **Create and edit personas**, including their role and accessibility needs.
+The tab on the right edge shows who you are signed in as; hover over it to see the name. Press <kbd>`</kbd>, or click the tab, to open the widget:
+- **At the top:** the current persona, their role and any accessibility needs being simulated.
+- **The list:** every persona, grouped and tagged with their role, followed by the project's dev commands. Click one, or use <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd>; <kbd>Esc</kbd> closes.
+- **Edit personas:** the button in the top corner. Create, change or remove personas, including their role and accessibility needs.
+
+From the widget, commands run with their default count. To choose a count, use the CLI: `persona-devtools run overdue 4 --as busy`.
 
 It works in development only: production builds get an empty widget, and the server routes answer only on localhost.
 
@@ -88,7 +90,7 @@ export default defineConfig({
   templates: {
     worker: defineTemplate({
       title: "Has tasks",
-      params: { open: { type: "number", label: "Open tasks", default: 12, min: 0, max: 500 } },
+      params: { open: { type: "number", label: "Open tasks", hint: "Tasks waiting in the inbox", default: 12, min: 0, max: 500 } },
       async seed({ userId, params }) { await db.tasks.createMany(makeTasks(userId, params.open)); },
     }),
   },
@@ -101,6 +103,8 @@ export default defineConfig({
 
 - **Leave `auth` out** for an app without a backend. The persona then lives only in the browser, and the app reads it with `usePersona()`. The example shop in this package's repository works this way.
 - **Keep seeds deterministic:** the same persona should give the same data every time.
+- **Give params a `hint`:** one short line, shown under the field in the widget's editor, on what the setting changes in the account.
+- **Avatars** can be an emoji, an image URL or path, or a `data:image/…` URI. Leave it empty for initials.
 
 ### After a switch
 
@@ -111,7 +115,7 @@ The widget signs in without leaving the page, then lets the app catch up:
 
 ## Accessibility personas
 
-Every project gets twelve accessibility personas built in, listed as guests under "Accessibility":
+Every project gets twelve accessibility personas built in, each with its own icon, listed as guests under "Accessibility":
 
 | Persona | Need |
 |---|---|
@@ -147,6 +151,8 @@ Any persona can also carry its own accessibility needs, set in the widget's edit
 
 You can also add needs on top of any persona from the console, with `personaDevtools.accessibility({ vision: "grayscale" })`.
 
+The simulations apply to your app, not to the widget: it keeps its colours, its size and its spacing, and takes the mouse even when a persona is keyboard only.
+
 These simulations find problems fast; they don't prove a page is accessible. Test with VoiceOver (⌘F5) or NVDA, and with real users. Forced colours (Windows high contrast) can't be emulated from a page. Use Chrome DevTools: Rendering → Emulate CSS media feature `forced-colors`.
 
 ## Development only
@@ -176,14 +182,14 @@ persona-devtools run overdue 4 --as busy
 ```bash
 nvm use            # Node 22
 pnpm install
-pnpm test          # handler, validation and widget search
+pnpm test          # handler and validation
 pnpm typecheck
 pnpm dev           # builds the package, runs examples/shop on Vite
 ```
 
 `examples/shop` is Kraftlauget Shop, a merch store for demonstrating the package:
 - **Six role personas:** developer, administrator, staff with 30 % off, family with 15 % off, and two guests.
-- **Eleven accessibility personas.**
+- **All twelve accessibility personas.** Eleven are stored copies in `personas.json`, with their icons in `public/avatars`; Tia comes built in.
 - **No backend:** the Vite plugin serves the routes, and `src/persona.ts` maps the persona to the shop's roles and permissions.
 
 **Publishing:** bump `version` in `packages/persona-devtools/package.json`, commit, and push a matching tag (`git tag v0.2.0 && git push --tags`). The Publish workflow builds, tests, checks the shop's production bundle and publishes to GitHub Packages with the workflow's own token. Only people with access to the repository can install it.
